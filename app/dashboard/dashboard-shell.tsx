@@ -145,7 +145,9 @@ export default function DashboardShell({
 
       {/* Main content */}
       <main data-dashboard-main className="md:pl-60">
-        <div className="p-6 md:p-10 max-w-5xl mx-auto">{children}</div>
+        {/* Wide enough for the customer table, which has eight columns; narrower
+            than this it ran off the right edge and needed a sideways scroll. */}
+        <div className="p-6 md:px-6 md:py-10 lg:px-8 max-w-[1500px] mx-auto">{children}</div>
       </main>
     </div>
   );

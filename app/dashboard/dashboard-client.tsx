@@ -337,21 +337,21 @@ export default function DashboardClient({ canDelete = false }: { canDelete?: boo
                 Actions column was pushed off the right edge and could not be
                 reached at all. The Offers column (WhatsApp marketing consent)
                 is the eighth, so the minimum width grew from 720 to 820. */}
-            <table className="block w-full text-sm md:table md:min-w-[820px]">
+            <table className="block w-full text-sm md:table md:min-w-0">
             <thead className="hidden md:table-header-group">
               <tr className="text-left text-black/50 border-b border-black/5">
                 {/* Email lives under the name rather than in its own column.
                     Eight columns did not fit, and pinning Actions to the right
                     only traded one hidden column for another — it covered Lead
                     score. Seven columns fit, so nothing is hidden or overlaid. */}
-                <th className="px-4 py-3 font-medium">Name</th>
-                <th className="px-4 py-3 font-medium">Source</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium">Offers</th>
-                <th className="px-4 py-3 font-medium">Visit</th>
-                <th className="px-4 py-3 font-medium">Lead score</th>
-                <th className="px-4 py-3 font-medium">Signed up</th>
-                <th className="px-4 py-3 font-medium text-right">Actions</th>
+                <th className="px-2.5 py-3 font-medium">Name</th>
+                <th className="px-2.5 py-3 font-medium">Source</th>
+                <th className="px-2.5 py-3 font-medium">Status</th>
+                <th className="px-2.5 py-3 font-medium">Offers</th>
+                <th className="px-2.5 py-3 font-medium">Visit</th>
+                <th className="px-2.5 py-3 font-medium">Lead score</th>
+                <th className="px-2.5 py-3 font-medium">Signed up</th>
+                <th className="px-2.5 py-3 font-medium text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="block space-y-3 p-3 md:table-row-group md:space-y-0 md:p-0">
@@ -567,7 +567,7 @@ export default function DashboardClient({ canDelete = false }: { canDelete?: boo
                           of equal-width buttons keeps the whole row on screen.
                           On a phone the row is a card, where wrapping reads
                           better than a tall stack. */}
-                      <div className="flex flex-wrap gap-1.5 md:ml-auto md:w-36 md:flex-col md:flex-nowrap md:[&>button]:w-full">
+                      <div className="flex flex-wrap gap-1.5 md:ml-auto md:w-28 md:flex-col md:flex-nowrap md:[&>button]:w-full">
                       {isEditing ? (
                         <>
                           <button
@@ -876,7 +876,7 @@ function Cell({
   children: React.ReactNode;
 }) {
   return (
-    <td className={`block px-3 py-1.5 md:table-cell md:px-4 md:py-3 ${className}`}>
+    <td className={`block px-3 py-1.5 md:table-cell md:px-2.5 md:py-3 ${className}`}>
       {label && (
         <span className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-black/35 md:hidden">
           {label}
