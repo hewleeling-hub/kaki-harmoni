@@ -106,6 +106,9 @@ export default async function PurchasePage({
       const offer = voucherOfferForProduct(p.id);
       const buyable = voucherOnSale?.id === offer?.id && !!voucherAllow?.countable && voucherAllow.remaining > 0;
       const holdsIt = heldVoucher?.offer_id === offer?.id;
+      // A voucher booked over WhatsApp (Christmas) is bought here, never used
+      // against a calendar slot: staff arrange the time with the customer.
+      if (offer?.bookLaterByDefault) return buyable && bookLater;
       return buyable || holdsIt;
     }
     return !(isReturning && p.id === FIRST_VISIT_PRODUCT_ID);

@@ -366,7 +366,21 @@ export default async function Home({
                   title={`${chosen.name} — RM${chosen.price}`}
                 />
                 <p className="mt-4 text-[18px] leading-relaxed text-muted">
-                  {chosen.visits > 1 ? (
+                  {chosenSlug === liveOffer?.slug && liveOffer?.bookLaterByDefault ? (
+                    <>
+                      A voucher for one warm 15-minute leg soak — buy as many as you like below.
+                      To book your time, message us on{" "}
+                      <a
+                        href={whatsappLink(`Hi Kaki Harmoni! I'd like to book a time for my ${liveOffer.title}.`)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-olive underline underline-offset-2 hover:text-olive-dark"
+                      >
+                        WhatsApp
+                      </a>
+                      .
+                    </>
+                  ) : chosen.visits > 1 ? (
                     <>
                       <strong className="text-olive-dark">
                         {chosen.visits} visits, RM{Math.round((chosen.price / chosen.visits) * 100) / 100} each
@@ -382,19 +396,27 @@ export default async function Home({
                   )}
                 </p>
                 <ul className="mt-5 space-y-2 text-[16px] text-brown">
-                  {[
+                  {(chosenSlug === liveOffer?.slug && liveOffer?.bookLaterByDefault
+                    ? [
+                        "No account needed",
+                        "Purchase only — no need to pick a time now",
+                        `Book your time on WhatsApp whenever you're ready — valid until ${liveOffer.redeemByLabel}`,
+                      ]
+                    : [
                     "No account needed",
                     "Pick your visit time from the calendar",
                     chosen.visits > 1
                       ? `Set up and paid for at the shop — valid ${packageValidityLabel}`
                       : "Pay online or at the door",
-                  ].map((t) => (
+                  ]
+                  ).map((t) => (
                     <li key={t} className="flex items-center gap-2">
                       <span className="h-1.5 w-1.5 rounded-full bg-olive" aria-hidden />
                       {t}
                     </li>
                   ))}
                 </ul>
+                {!(chosenSlug === liveOffer?.slug && liveOffer?.bookLaterByDefault) && (
                 <p className="mt-5 text-[16px] leading-relaxed text-muted">
                   Changed your mind?{" "}
                   <Link href="/#reserve" className="font-semibold text-olive underline underline-offset-2 hover:text-olive-dark">
@@ -410,6 +432,7 @@ export default async function Home({
                     <>RM{pricing.firstVisit}.</>
                   )}
                 </p>
+                )}
               </>
             ) : (
               <>

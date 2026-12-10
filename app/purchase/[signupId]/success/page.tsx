@@ -106,10 +106,31 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
           /* Paid, no date — the "pick my time later" path. This has to say what
              happens next, or a customer who has just handed over money is left
              on a screen that thanks them and tells them nothing. */
+          voucherOffer?.bookLaterByDefault ? (
+            <div className="space-y-3">
+              <p className="text-black/70">
+                Thanks! To book your time, message us on WhatsApp — whenever you&apos;re ready,
+                any time before {voucherOffer.redeemByLabel}.
+              </p>
+              <a
+                href={whatsAppLink(
+                  BUSINESS_WHATSAPP_NUMBER,
+                  `Hi Kaki Harmoni! I've bought my ${voucherOffer.title} and would like to book a time. Name: ${signup?.name ?? ""}. Ref: ${refCode}.`,
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 font-semibold text-white"
+                style={{ background: "#25D366" }}
+              >
+                WhatsApp us to book your time
+              </a>
+            </div>
+          ) : (
           <p className="text-black/70">
             Thanks! We&apos;ll message you on WhatsApp to arrange a time that suits you. Nothing
             else to do for now.
           </p>
+          )
         )}
 
         {/* Payment, stated plainly. A prepay that staff have not yet verified is
