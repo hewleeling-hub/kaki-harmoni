@@ -27,6 +27,8 @@ export const CATALOGUE_PRODUCT_IDS = {
   // paid, and was then sent to the normal flow to enter the same details again
   // and pick a time. One funnel, not two.
   "eleven-eleven": "c0000000-0000-0000-0000-000000000010",
+  // The Christmas Special Voucher (RM20, sold to 31 Dec 2026), same mechanism.
+  "christmas-voucher": "c0000000-0000-0000-0000-000000000011",
 } as const;
 
 export type CatalogueSlug = keyof typeof CATALOGUE_PRODUCT_IDS;

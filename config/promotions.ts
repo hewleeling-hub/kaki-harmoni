@@ -178,6 +178,16 @@ export interface VoucherOffer {
   redeemByLabel: string;
   /** The last day to buy, in words. */
   sellUntilLabel: string;
+  /** Short name for running copy: "11.11 voucher", "Christmas voucher". */
+  shortName: string;
+  /** The conditions in one line: "buy by 11 Nov, 2 per person, redeem by 31 Dec". */
+  termsShort: string;
+  /** The price it replaces, struck out beside the offer price (e.g. "RM30"). */
+  usualPrice?: string;
+  /** Opening line for a WhatsApp enquiry about this offer. */
+  whatsappMessage?: string;
+  /** True when the offer has its own banner component, so the generic band skips it. */
+  customBanner?: boolean;
 }
 
 /**
@@ -213,9 +223,67 @@ export const ELEVEN_ELEVEN: VoucherOffer = {
   sellUntilLabel: "11 November 2026",
   redeemByISO: "2026-12-31",
   redeemByLabel: "31 December 2026",
+  shortName: "11.11 voucher",
+  termsShort: "buy by 11 Nov, 2 per person, redeem by 31 Dec",
 };
 
-const VOUCHERS: VoucherOffer[] = [ELEVEN_ELEVEN];
+/**
+ * Christmas Special Voucher — one foot-soak session for RM20 (usual RM30),
+ * sold until 31 December 2026 and valid until 31 May 2027. Goes through the
+ * same online voucher flow as the 11.11 offer (per-person cap, pay now and pick
+ * a time later), and is also sold over WhatsApp, as on the poster.
+ *
+ * sellUntil is midnight at the end of 31 December in Kuala Lumpur
+ * (2026-12-31T16:00:00Z), like the 11.11 sale — not 00:00Z, which would end it
+ * at 8am on the last day. Everything that quotes RM20 keys off this window, so
+ * the whole site returns to its standing prices at 00:00 on 1 January 2027
+ * without anybody touching it.
+ *
+ * maxPerPerson is 2, as for the 11.11 voucher; the poster states no limit.
+ */
+export const CHRISTMAS: VoucherOffer = {
+  id: "christmas-2026",
+  productId: "c0000000-0000-0000-0000-000000000011",
+  slug: "christmas-voucher",
+  badge: "Christmas offer",
+  title: "Christmas Special Voucher",
+  titleZh: "圣诞特别优惠",
+  price: "RM20",
+  unit: "per session",
+  buys: "One 15-minute foot soak.",
+  maxPerPerson: 2,
+  sellFrom: new Date("2026-12-01T00:00:00Z"),
+  sellUntil: new Date("2026-12-31T16:00:00Z"),
+  sellUntilLabel: "31 December 2026",
+  redeemByISO: "2027-05-31",
+  redeemByLabel: "31 May 2027",
+  shortName: "Christmas voucher",
+  termsShort: "buy by 31 Dec, 2 per person, redeem by 31 May 2027",
+  usualPrice: "RM30",
+  whatsappMessage: "Hi Kaki Harmoni! I'd like to get the RM20 Christmas Special Voucher.",
+  customBanner: true,
+};
+
+const VOUCHERS: VoucherOffer[] = [ELEVEN_ELEVEN, CHRISTMAS];
+
+/** The offer whose product this is, or null for anything that isn't a voucher. */
+export function voucherOfferForProduct(productId: string | null | undefined): VoucherOffer | null {
+  return (productId && VOUCHERS.find((v) => v.productId === productId)) || null;
+}
+
+/**
+ * The offer on sale now, else the most recent one. For code that must name SOME
+ * offer even when none is on sale — recording a back-dated counter sale, say —
+ * where the old `?? ELEVEN_ELEVEN` would have picked the wrong, older offer.
+ */
+export function currentOrLatestVoucherOffer(now: Date = new Date()): VoucherOffer {
+  return activeVoucherOffer(now) ?? VOUCHERS[VOUCHERS.length - 1];
+}
+
+/** Every voucher offer, oldest first. */
+export function allVoucherOffers(): readonly VoucherOffer[] {
+  return VOUCHERS;
+}
 
 /**
  * Was this offer on sale at a given moment?
@@ -269,7 +337,7 @@ export function voucherNavCta(
   const offer = activeVoucherOffer(now);
   if (!offer) return null;
   return {
-    full: `11.11 Voucher — ${offer.price}`,
+    full: `${offer.shortName.charAt(0).toUpperCase()}${offer.shortName.slice(1)} — ${offer.price}`,
     short: `${offer.price} Voucher`,
     href: voucherBuyHref(offer),
   };
@@ -338,33 +406,13 @@ export function soakOfferPrice(now: Date = new Date()): string | null {
   return activeVoucherOffer(now)?.price ?? null;
 }
 
-/**
- * Christmas Special Voucher — one foot-soak session for RM20 (usual RM30),
- * sold until 31 December 2026 and valid until 31 May 2027. Bought by
- * WhatsApp enquiry, as the poster says; it is deliberately NOT a VoucherOffer.
- * VoucherOffers drive the online claim flow, the per-person cap and the
- * walk-in form, none of which this offer has (yet), so putting it in VOUCHERS
- * would switch all of that on by accident.
- *
- * sellUntil is midnight at the end of 31 December in Kuala Lumpur
- * (2026-12-31T16:00:00Z), like the 11.11 sale — not 00:00Z, which would end it
- * at 8am on the last day. The banner renders nothing outside the window.
- */
-export const CHRISTMAS = {
-  id: "christmas-2026",
-  title: "Christmas Special Voucher",
-  titleZh: "圣诞特别优惠",
-  buys: "1 foot soak session",
-  buysZh: "1次足部水疗浸泡体验",
-  price: "RM20",
-  usualPrice: "RM30",
-  sellFrom: new Date("2026-12-01T00:00:00Z"),
-  sellUntil: new Date("2026-12-31T16:00:00Z"),
-  sellUntilLabel: "31 December 2026",
-  validUntilLabel: "31 May 2027",
-  whatsappMessage: "Hi Kaki Harmoni! I'd like to get the RM20 Christmas Special Voucher.",
-} as const;
-
+/** Is the Christmas voucher on sale now? Hides package info and drives the banner. */
 export function christmasOnSale(now: Date = new Date()): boolean {
-  return now >= CHRISTMAS.sellFrom && now < CHRISTMAS.sellUntil;
+  return offerOnSaleAt(CHRISTMAS, now);
+}
+
+/** "With the Christmas voucher — buy by 31 Dec, 2 per person, redeem by …", or null when nothing is on sale. */
+export function voucherOfferLine(now: Date = new Date()): string | null {
+  const offer = activeVoucherOffer(now);
+  return offer ? `With the ${offer.shortName} — ${offer.termsShort}` : null;
 }

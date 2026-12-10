@@ -19,7 +19,8 @@ import {
  */
 export function VoucherBanner({ now = new Date() }: { now?: Date }) {
   const offer = activeVoucherOffer(now);
-  if (!offer) return null;
+  // An offer with its own banner (Christmas) is drawn by that component instead.
+  if (!offer || offer.customBanner) return null;
   return <VoucherBand offer={offer} lastDay={isLastDayToBuy(offer, now)} daysLeft={daysLeftToBuy(offer, now)} />;
 }
 

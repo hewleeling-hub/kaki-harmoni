@@ -4,7 +4,7 @@ import { Card, Button } from "@/components/ui/primitives";
 import { FAQAccordion } from "@/components/ui/FAQAccordion";
 import { Lotti } from "@/components/ui/Lotti";
 import { VisitJourney } from "@/components/visit/VisitJourney";
-import { soakOfferPrice } from "@/config/promotions";
+import { soakOfferPrice, voucherOfferLine } from "@/config/promotions";
 import {
   CheckIcon,
   CalendarIcon,
@@ -107,7 +107,7 @@ export default function YourVisitPage() {
                 <br />
                 <span className="text-[15px] text-muted">
                   {soakOfferPrice()
-                    ? "With an 11.11 voucher — buy by 11 Nov, 2 per person."
+                    ? `${voucherOfferLine()}.`
                     : "Pay online or at the door — same price either way."}
                 </span>
               </p>

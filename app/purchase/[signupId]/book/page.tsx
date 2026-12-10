@@ -91,7 +91,7 @@ export default async function BookPage({
               className="text-sm font-medium underline underline-offset-2"
               style={{ color: "var(--lagoon-dark)" }}
             >
-              Want the 11.11 voucher? Pay now and pick your time later
+              Want the {voucherOffer?.shortName}? Pay now and pick your time later
             </Link>
             <p className="mt-1 text-xs text-black/50">
               {voucherOffer?.price} a soak, redeem by {voucherOffer?.redeemByLabel}. We&apos;ll

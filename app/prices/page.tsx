@@ -6,8 +6,7 @@ import { SectionHeading, Card, Button, Badge } from "@/components/ui/primitives"
 import { PromotionCard } from "@/components/ui/cards";
 import { PromoBanner } from "@/components/ui/PromoBanner";
 import { ChristmasBanner } from "@/components/ui/ChristmasBanner";
-import { christmasOnSale } from "@/config/promotions";
-import { firstVisitPaused } from "@/config/promotions";
+import { christmasOnSale, firstVisitPaused, activeVoucherOffer, voucherOfferLine } from "@/config/promotions";
 import { RoutineLadder, PackagePicker, NextStep } from "@/components/ui/conversion";
 import { CalendarIcon, CheckIcon } from "@/components/ui/icons";
 import {
@@ -169,6 +168,8 @@ export default function PricesPage() {
      package information: the ladder, the picker and the multi-visit passes are
      hidden, then return on their own after 31 December. */
   const showPackages = !christmasOnSale();
+  const liveOffer = activeVoucherOffer();
+  const offerPriceNumber = Number((liveOffer?.price ?? "").replace(/[^0-9.]/g, "")) || undefined;
 
   return (
     <PublicShell>
@@ -199,8 +200,8 @@ export default function PricesPage() {
         <section className="mt-8">
           <SectionHeading
             eyebrow="New here?"
-            title="Start with the 11.11 voucher"
-            subtitle="A 15-minute soak for RM11 — the cheapest way to try us while the offer runs. The standing rates below apply after it."
+            title={`Start with the ${liveOffer?.shortName}`}
+            subtitle={`A 15-minute soak for ${liveOffer?.price} — the cheapest way to try us while the offer runs. The standing rates below apply after it.`}
           />
         </section>
       ) : (
@@ -273,10 +274,10 @@ export default function PricesPage() {
               price={r.price}
               detail={r.detail}
               featured={r.name === "Standard single"}
-              offerPrice={pauseFirstVisit ? 11 : undefined}
+              offerPrice={pauseFirstVisit ? offerPriceNumber : undefined}
               offerNote={
                 pauseFirstVisit
-                  ? "With an 11.11 voucher — buy by 11 Nov, 2 per person, redeem by 31 Dec"
+                  ? (voucherOfferLine() ?? undefined)
                   : undefined
               }
             />
@@ -343,16 +344,16 @@ export default function PricesPage() {
         </Card>
         <div className="mt-5">
           <PromotionCard
-            highlight={pauseFirstVisit ? "RM11" : `RM${pricing.firstVisit}`}
+            highlight={pauseFirstVisit ? (liveOffer?.price ?? "") : `RM${pricing.firstVisit}`}
             title="No need to decide today"
             description={
               pauseFirstVisit
-                ? "Come once, see how it feels, and think about a routine afterwards. The 11.11 voucher is RM11 a soak while it runs."
+                ? `Come once, see how it feels, and think about it afterwards. The ${liveOffer?.shortName} is ${liveOffer?.price} a soak while it runs.`
                 : `Come once, see how it feels, and think about a routine afterwards. Your first visit is RM${pricing.firstVisit} — online or at the door — instead of the usual RM${pricing.normal}.`
             }
             terms={
               pauseFirstVisit
-                ? `Buy by 11 November 2026, two per person, redeem by 31 December 2026. A single soak is RM${pricing.normal} otherwise.`
+                ? `${(liveOffer?.termsShort ?? "").replace(/^./, (c) => c.toUpperCase())}. A single soak is RM${pricing.normal} otherwise.`
                 : `${launchOfferNote} After the launch period a first visit is the usual RM${pricing.normal}.`
             }
           />

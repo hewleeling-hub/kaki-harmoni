@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { formatSlotTime } from "@/lib/slots";
 import { PRELAUNCH_MODE, PAYMENT_QR, LAUNCH_WINDOW } from "@/lib/config";
 import { whatsAppLink, BUSINESS_WHATSAPP_NUMBER } from "@/lib/whatsapp";
-import { ELEVEN_ELEVEN, isVoucherProduct } from "@/config/promotions";
+import { voucherOfferForProduct } from "@/config/promotions";
 
 const money = (n: number) => `RM${Number(n).toFixed(2)}`;
 
@@ -34,7 +34,9 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
   const { data: items } = purchase
     ? await supabase.from("order_items").select("product_id").eq("purchase_id", purchase.id)
     : { data: null };
-  const hasVoucher = (items ?? []).some((i) => isVoucherProduct(i.product_id));
+  // The offer the order was bought under, so the terms printed are that offer's own.
+  const voucherOffer = (items ?? []).map((i) => voucherOfferForProduct(i.product_id)).find(Boolean) ?? null;
+  const hasVoucher = !!voucherOffer;
 
   const hasBooking = !!purchase?.booking_date && !!purchase?.booking_time;
   const isPending = purchase?.status === "pending_payment";
@@ -58,7 +60,7 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
       `Hi Kaki Harmoni! I've just booked ${purchase?.product_name ?? "a visit"} and will pay ${money(amount)} at the door.`,
       hasBooking ? `Slot: ${purchase?.booking_date} at ${formatSlotTime(purchase?.booking_time)}.` : "",
       hasVoucher
-        ? `Payment by ${ELEVEN_ELEVEN.sellUntilLabel} for the ${ELEVEN_ELEVEN.price} price; voucher must be redeemed by ${ELEVEN_ELEVEN.redeemByLabel}.`
+        ? `Payment by ${voucherOffer?.sellUntilLabel} for the ${voucherOffer?.price} price; voucher must be redeemed by ${voucherOffer?.redeemByLabel}.`
         : "",
       `Name: ${signup?.name ?? ""}. Booking ref: ${refCode}.`,
     ]
@@ -140,7 +142,7 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
             </p>
             {hasVoucher && (
               <p className="text-sm text-black/70">
-                <span className="text-black/45">Redeem by:</span> {ELEVEN_ELEVEN.redeemByLabel}
+                <span className="text-black/45">Redeem by:</span> {voucherOffer?.redeemByLabel}
               </p>
             )}
             <p className="text-sm text-black/70">
@@ -170,8 +172,8 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
             </p>
             {hasVoucher && (
               <p className="text-xs font-medium text-black/70">
-                Pay by {ELEVEN_ELEVEN.sellUntilLabel} for the {ELEVEN_ELEVEN.price} price to be valid. Your 11.11
-                voucher can only be redeemed until {ELEVEN_ELEVEN.redeemByLabel}.
+                Pay by {voucherOffer?.sellUntilLabel} for the {voucherOffer?.price} price to be valid. Your{" "}
+                {voucherOffer?.shortName} can only be redeemed until {voucherOffer?.redeemByLabel}.
               </p>
             )}
             <a
@@ -196,9 +198,9 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
             </p>
             {hasVoucher && (
               <p className="text-sm font-semibold" style={{ color: "#8a4a30" }}>
-                Payment must be made by {ELEVEN_ELEVEN.sellUntilLabel} for the {ELEVEN_ELEVEN.price}{" "}
-                voucher price to be valid. Your 11.11 voucher must be redeemed by{" "}
-                {ELEVEN_ELEVEN.redeemByLabel}.
+                Payment must be made by {voucherOffer?.sellUntilLabel} for the {voucherOffer?.price}{" "}
+                voucher price to be valid. Your {voucherOffer?.shortName} must be redeemed by{" "}
+                {voucherOffer?.redeemByLabel}.
               </p>
             )}
             <a

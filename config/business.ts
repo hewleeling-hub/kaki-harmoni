@@ -7,7 +7,7 @@
  * open after launch. Do not invent prices or availability.
  */
 
-import { firstVisitPaused, activeVoucherOffer, ELEVEN_ELEVEN, CHRISTMAS, christmasOnSale } from "@/config/promotions";
+import { activeVoucherOffer, allVoucherOffers, christmasOnSale } from "@/config/promotions";
 import {
   BUSINESS_WHATSAPP_NUMBER,
   BUSINESS_WHATSAPP_DISPLAY,
@@ -671,34 +671,37 @@ export const experienceVideo: { src: string | null; poster?: string; caption?: s
  * is no longer offering anywhere else.
  */
 function faqsBeforeChristmas(now: Date): readonly { q: string; a: string }[] {
-  const base = firstVisitPaused(now)
+  const live = activeVoucherOffer(now);
+  const base = live
     ? faqs.map((item) =>
         item.q === "How much is a visit?"
           ? {
               q: item.q,
-              a: `While the 11.11 offer runs, a Foot Spa Voucher is RM11 a soak — buy by 11 November, two per person, redeem by 31 December. After that a single soak is RM${businessConfig.pricing.normal}. Packages work out cheaper again if you come often — ask our team in the shop and they'll set one up for you.`,
+              a: `While the ${live.shortName} runs, a Foot Spa soak is ${live.price}${live.usualPrice ? ` (usual price ${live.usualPrice})` : ""} — buy by ${live.sellUntilLabel}, ${live.maxPerPerson} per person, redeem by ${live.redeemByLabel}. After that a single soak is RM${businessConfig.pricing.normal}. Packages work out cheaper again if you come often — ask our team in the shop and they'll set one up for you.`,
             }
           : item,
       )
     : faqs;
 
-  /* The voucher's own entry outlives the sale: it is bought by 11 November but
-     can be used until 31 December, and the question "when does it run out?" is
-     asked most in the weeks AFTER the band has gone. So the window here is
-     sellFrom to the end of the redeem-by day (KL), not the sale window that
-     firstVisitPaused() uses. */
-  const offer = ELEVEN_ELEVEN;
-  const redeemEnd = new Date(new Date(`${offer.redeemByISO}T00:00:00+08:00`).getTime() + 24 * 60 * 60 * 1000);
-  if (now < offer.sellFrom || now >= redeemEnd) return base;
+  /* Each voucher's own entry outlives its sale: it is bought by the sale's end
+     but can be used until the redeem-by date, and "when does it run out?" is
+     asked most in the weeks AFTER the band has gone. So the window is sellFrom
+     to the end of the redeem-by day (KL), not the sale window. */
+  const entries = allVoucherOffers()
+    .filter((offer) => {
+      const redeemEnd = new Date(new Date(`${offer.redeemByISO}T00:00:00+08:00`).getTime() + 24 * 60 * 60 * 1000);
+      return now >= offer.sellFrom && now < redeemEnd;
+    })
+    .map((offer) => ({
+      q: `How does the ${offer.shortName} work?`,
+      a: `The ${offer.title} is ${offer.price} a soak${offer.usualPrice ? ` (usual price ${offer.usualPrice})` : ""}. Buy by ${offer.sellUntilLabel}, up to ${offer.maxPerPerson} per person. It must be redeemed by ${offer.redeemByLabel} — after that it can no longer be used. Pick your time when you book, or pay now and choose your time later, as long as you use it by ${offer.redeemByLabel}.`,
+    }));
+  if (entries.length === 0) return base;
 
-  const entry = {
-    q: "How does the 11.11 voucher work?",
-    a: `The 11.11 Foot Spa Voucher is RM11 a soak. Buy by ${offer.sellUntilLabel}, up to ${offer.maxPerPerson} per person. It must be redeemed by ${offer.redeemByLabel} — after that it can no longer be used. Pick your time when you book, or pay now and choose your time later, as long as you use it by ${offer.redeemByLabel}.`,
-  };
   /* Straight under "How long do I have to use my package?": that is where
      someone looking for a deadline is already reading. */
   const at = base.findIndex((item) => item.q === "How long do I have to use my package?");
-  return at === -1 ? [...base, entry] : [...base.slice(0, at + 1), entry, ...base.slice(at + 1)];
+  return at === -1 ? [...base, ...entries] : [...base.slice(0, at + 1), ...entries, ...base.slice(at + 1)];
 }
 
 
@@ -715,14 +718,15 @@ function faqsBeforeChristmas(now: Date): readonly { q: string; a: string }[] {
  * date check is evaluated once at server start and would never flip.
  */
 export function routinePackagesNow(now: Date = new Date()): readonly RoutinePackage[] {
-  if (!firstVisitPaused(now)) return routinePackages;
+  const live = activeVoucherOffer(now);
+  if (!live) return routinePackages;
   return routinePackages.map((rung) =>
     rung.id === "first-soak"
       ? {
           ...rung,
-          name: "11.11 Voucher",
-          price: 11,
-          priceNote: "buy by 11 Nov · 2 per person · redeem by 31 Dec",
+          name: live.title,
+          price: Number(live.price.replace(/[^0-9.]/g, "")),
+          priceNote: live.termsShort,
           positioning: "The cheapest way to try us while the offer runs.",
           cta: "GET A VOUCHER",
           href: "/#voucher-form",
@@ -743,15 +747,5 @@ export function routinePackagesNow(now: Date = new Date()): readonly RoutinePack
 export function faqsNow(now: Date = new Date()): readonly { q: string; a: string }[] {
   const base = faqsBeforeChristmas(now);
   if (!christmasOnSale(now)) return base;
-  const c = CHRISTMAS;
-  return base
-    .filter((item) => item.q !== "How long do I have to use my package?")
-    .map((item) =>
-      item.q === "How much is a visit?"
-        ? {
-            q: item.q,
-            a: `Right now the ${c.title} gets you ${c.buys} for ${c.price} (usual price ${c.usualPrice}). Buy it by ${c.sellUntilLabel} — message us on WhatsApp — and use it by ${c.validUntilLabel}.`,
-          }
-        : item,
-    );
+  return base.filter((item) => item.q !== "How long do I have to use my package?");
 }

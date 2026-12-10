@@ -5,7 +5,7 @@ import { PublicShell } from "@/components/layout/PublicShell";
 import { Button, Card } from "@/components/ui/primitives";
 import { CalendarIcon, MapPinIcon } from "@/components/ui/icons";
 import { businessConfig } from "@/config/business";
-import { firstVisitPaused } from "@/config/promotions";
+import { firstVisitPaused, soakOfferPrice } from "@/config/promotions";
 
 export const metadata: Metadata = pageMetadata({
   title: "About — Kaki Harmoni",
@@ -54,7 +54,7 @@ export default function AboutPage() {
     <>
       Reserve your first visit —{" "}
       <span className="font-semibold line-through opacity-70">RM{pricing.firstVisit}</span>{" "}
-      <span className="font-bold">RM11</span>
+      <span className="font-bold">{soakOfferPrice()}</span>
     </>
   ) : (
     <>Reserve your first visit — RM{pricing.firstVisit}</>

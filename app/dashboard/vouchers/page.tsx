@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getProfile } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadVoucherCustomers } from "@/lib/voucher-customers";
+import { currentOrLatestVoucherOffer } from "@/config/promotions";
 import VouchersClient from "./vouchers-client";
 
 // Every role: whoever receives the WhatsApp payment screenshot is the one
@@ -12,7 +13,7 @@ export default async function VouchersPage() {
 
   // For picking an existing customer on the walk-in form. Read on the server with
   // the service-role client: the tables are not readable from the browser.
-  const customers = await loadVoucherCustomers(createAdminClient());
+  const customers = await loadVoucherCustomers(createAdminClient(), currentOrLatestVoucherOffer().id);
 
   return (
     <div className="space-y-8">

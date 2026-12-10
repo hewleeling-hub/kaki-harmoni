@@ -5,7 +5,7 @@ import { requireStaff } from "@/lib/auth";
 import { logActivity, logAudit } from "@/lib/activity";
 import { findOrCreateCustomer, phoneKeyFor, recordMarketingConsent } from "@/lib/customer";
 import { voucherAllowance, refuseVoucherClaim } from "@/lib/vouchers";
-import { activeVoucherOffer, offerOnSaleAt, ELEVEN_ELEVEN } from "@/config/promotions";
+import { currentOrLatestVoucherOffer, offerOnSaleAt } from "@/config/promotions";
 
 // GET /api/vouchers — every voucher with its owner and booked slot (staff only).
 //
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
   }
   if (!method) return NextResponse.json({ error: "Choose how they paid." }, { status: 400 });
 
-  const offer = activeVoucherOffer() ?? ELEVEN_ELEVEN;
+  const offer = currentOrLatestVoucherOffer();
 
   /* WHEN they paid, not when it is being written down. Staff often record a
      payment (an e-wallet transfer, say) a day or more after it arrived, and the

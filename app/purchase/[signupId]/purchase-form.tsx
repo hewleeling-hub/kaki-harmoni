@@ -6,7 +6,7 @@ import Link from "next/link";
 import { whatsAppLink, BUSINESS_WHATSAPP_NUMBER } from "@/lib/whatsapp";
 import { PRELAUNCH_MODE, FIRST_VISIT_PRICE_MYR } from "@/lib/config";
 import { withOption, PACKAGES_ARE_DOOR_ONLY } from "@/config/catalogue";
-import { ELEVEN_ELEVEN, isVoucherProduct } from "@/config/promotions";
+import { isVoucherProduct, voucherOfferForProduct } from "@/config/promotions";
 
 type Product = {
   id: string;
@@ -375,7 +375,8 @@ export default function PurchaseForm({
             they pay, and the voucher can be paid for at the door too. */}
         {buyingVoucher && (
           <p className="text-xs font-semibold mt-2 rounded-lg px-3 py-2" style={{ background: "rgba(201,124,93,0.12)", color: "#8a4a30" }}>
-            Your 11.11 voucher can only be redeemed until {ELEVEN_ELEVEN.redeemByLabel}.
+            Your {voucherOfferForProduct(selected?.id)?.shortName ?? "voucher"} can only be redeemed until{" "}
+            {voucherOfferForProduct(selected?.id)?.redeemByLabel}.
           </p>
         )}
       </div>

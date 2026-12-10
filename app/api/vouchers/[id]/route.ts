@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireStaff } from "@/lib/auth";
 import { logActivity, logAudit } from "@/lib/activity";
-import { ELEVEN_ELEVEN } from "@/config/promotions";
+import { voucherOfferForProduct } from "@/config/promotions";
 
 // PATCH /api/vouchers/[id] — mark a voucher paid, undo that, or redeem it
 // (staff only).
@@ -163,7 +163,7 @@ async function redeem(id: string, actor: string) {
     const { data: product } = v.product_id
       ? await admin.from("products").select("name").eq("id", v.product_id).maybeSingle()
       : { data: null };
-    const name = `${product?.name ?? ELEVEN_ELEVEN.title} (already paid)`;
+    const name = `${product?.name ?? voucherOfferForProduct(v.product_id)?.title ?? "Foot Spa Voucher"} (already paid)`;
 
     const { data: purchase, error } = await admin
       .from("purchases")

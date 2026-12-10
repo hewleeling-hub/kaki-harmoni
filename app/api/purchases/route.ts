@@ -11,7 +11,7 @@ import {
   PACKAGES_ARE_DOOR_ONLY,
   soaksForProductId,
 } from "@/config/catalogue";
-import { promotionForBookingDate, isPromotionProduct, isVoucherProduct, activeVoucherOffer, ELEVEN_ELEVEN } from "@/config/promotions";
+import { promotionForBookingDate, isPromotionProduct, isVoucherProduct, activeVoucherOffer, currentOrLatestVoucherOffer, voucherOfferForProduct } from "@/config/promotions";
 import { voucherAllowance, refuseVoucherClaim, unusedVoucherFor } from "@/lib/vouchers";
 import { phoneKeyFor } from "@/lib/customer";
 import { resolveLines, summarise, isMainCategory } from "@/lib/order-lines";
@@ -149,7 +149,9 @@ export async function POST(request: NextRequest) {
     : null;
 
   if (bookingVoucher && !heldVoucher) {
-    const offer = activeVoucherOffer() ?? ELEVEN_ELEVEN;
+    // The offer THIS product belongs to, not "whichever is on sale": the
+    // product the customer picked decides the terms they are buying under.
+    const offer = voucherOfferForProduct(mainLine?.product_id) ?? currentOrLatestVoucherOffer();
     const allowance = await voucherAllowance(supabase, signup.phone as string | null, offer);
     const refusal = refuseVoucherClaim({
       offer,
@@ -158,7 +160,7 @@ export async function POST(request: NextRequest) {
          left has to be refused as "you can take 1 more" rather than quietly
          selling two and breaking the cap the poster promises. */
       wanted: voucherQuantity,
-      onSale: !!activeVoucherOffer(),
+      onSale: activeVoucherOffer()?.id === offer.id,
     });
     if (refusal) {
       return NextResponse.json({ error: refusal.message, reason: refusal.reason }, { status: 409 });
@@ -267,7 +269,7 @@ export async function POST(request: NextRequest) {
       }
     }
   } else if (bookingVoucher) {
-    const offer = activeVoucherOffer() ?? ELEVEN_ELEVEN;
+    const offer = voucherOfferForProduct(mainLine?.product_id) ?? currentOrLatestVoucherOffer();
     const phoneKey = phoneKeyFor(signup.phone as string | null);
 
     /* ONE ROW PER VOUCHER. The cap counts rows, so two vouchers sold as a
@@ -284,7 +286,7 @@ export async function POST(request: NextRequest) {
       phone_normalised: phoneKey,
       offer_id: offer.id,
       product_id: mainLine?.product_id ?? offer.productId,
-      price_myr: mainLine?.unit_price_myr ?? 11,
+      price_myr: mainLine?.unit_price_myr ?? Number(offer.price.replace(/[^0-9.]/g, "")),
       status: "reserved",
       expires_on: offer.redeemByISO,
       purchase_id: i === 0 && bookedASlot ? purchase.id : null,

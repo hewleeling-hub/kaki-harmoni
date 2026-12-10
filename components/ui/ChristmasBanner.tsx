@@ -1,5 +1,6 @@
 import { whatsappLink, businessConfig } from "@/config/business";
-import { CHRISTMAS, christmasOnSale } from "@/config/promotions";
+import { CHRISTMAS, christmasOnSale, voucherBuyHref } from "@/config/promotions";
+import Link from "next/link";
 import { Lotti } from "@/components/ui/Lotti";
 
 /**
@@ -15,6 +16,7 @@ import { Lotti } from "@/components/ui/Lotti";
 export function ChristmasBanner({ now = new Date() }: { now?: Date }) {
   if (!christmasOnSale(now)) return null;
   const c = CHRISTMAS;
+  const usual = c.usualPrice ?? "";
   return (
     <section
       aria-labelledby="christmas-title"
@@ -47,12 +49,12 @@ export function ChristmasBanner({ now = new Date() }: { now?: Date }) {
         >
           {c.price}
         </span>
-        <span className="text-[18px] text-brown/70 line-through sm:text-[20px]">{c.usualPrice}</span>
+        <span className="text-[18px] text-brown/70 line-through sm:text-[20px]">{usual}</span>
         <span className="text-[16px] text-brown sm:text-[18px]">usual price 通常价 {c.usualPrice}</span>
       </div>
 
       <p className="mt-3 text-[17px] leading-relaxed text-brown">
-        {c.buys} · {c.buysZh}
+        1 foot soak session · 1次足部水疗浸泡体验
       </p>
 
       <div className="mt-5 flex flex-col divide-y divide-[#b8323a]/20 rounded-[18px] border border-[#b8323a]/20 bg-ivory/70 sm:flex-row sm:divide-x sm:divide-y-0">
@@ -62,22 +64,33 @@ export function ChristmasBanner({ now = new Date() }: { now?: Date }) {
         </div>
         <div className="flex-1 px-2 py-2 text-center sm:px-4">
           <p className="text-[14px] font-semibold uppercase tracking-wide text-brown/80">Valid until</p>
-          <p className="mt-1 text-[17px] font-bold leading-snug text-[#b8323a] sm:text-[18px]">{c.validUntilLabel}</p>
+          <p className="mt-1 text-[17px] font-bold leading-snug text-[#b8323a] sm:text-[18px]">{c.redeemByLabel}</p>
           <p className="mt-0.5 text-[14px] text-muted">有效期至 2027年5月31日</p>
         </div>
       </div>
 
-      <div className="mt-5">
-        <a
-          href={whatsappLink(c.whatsappMessage)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-h-13 w-full items-center justify-center rounded-[26px] bg-[#25D366] px-7 text-[17px] font-semibold text-[#073b1d] transition hover:brightness-105 sm:w-auto sm:text-[18px]"
-        >
-          WhatsApp to get yours · {businessConfig.whatsappDisplay}
-        </a>
+      {/* id="voucher-form": the anchor the pricing ladder's "get a voucher" button
+          has always pointed at, so it lands here while this offer is on. */}
+      <div id="voucher-form" className="mt-5 scroll-mt-28">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <Link
+            href={voucherBuyHref(c)}
+            className="inline-flex min-h-13 w-full items-center justify-center rounded-[26px] bg-[#b8323a] px-7 text-[17px] font-semibold text-white transition hover:brightness-110 sm:w-auto sm:text-[18px]"
+          >
+            Buy online · {c.price} →
+          </Link>
+          <a
+            href={whatsappLink(c.whatsappMessage)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-13 w-full items-center justify-center rounded-[26px] bg-[#25D366] px-7 text-[17px] font-semibold text-[#073b1d] transition hover:brightness-105 sm:w-auto sm:text-[18px]"
+          >
+            Or WhatsApp {businessConfig.whatsappDisplay}
+          </a>
+        </div>
         <p className="mt-2.5 text-[15px] leading-relaxed text-brown">
-          Message us on WhatsApp to buy · 欢迎 WhatsApp 咨询
+          Buy online in a minute — pay now and pick your time later, or book a time now. Up to {c.maxPerPerson} per
+          person. 欢迎 WhatsApp 咨询
         </p>
       </div>
 

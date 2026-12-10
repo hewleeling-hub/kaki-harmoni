@@ -1,5 +1,5 @@
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { isVoucherProduct, activeVoucherOffer, ELEVEN_ELEVEN } from "@/config/promotions";
+import { voucherOfferForProduct } from "@/config/promotions";
 
 /**
  * Turning a request's items into priced order lines.
@@ -40,8 +40,7 @@ export const isMainCategory = (category: string) => category === "service" || ca
  * limit, so this can never exceed what the cap would allow anyway.
  */
 export function maxQuantityFor(productId: string | null): number {
-  if (!isVoucherProduct(productId)) return 1;
-  return (activeVoucherOffer() ?? ELEVEN_ELEVEN).maxPerPerson;
+  return voucherOfferForProduct(productId)?.maxPerPerson ?? 1;
 }
 
 // Resolve requested items against the catalogue, pricing every line from the DB

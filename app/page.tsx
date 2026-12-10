@@ -9,7 +9,7 @@ import { PromoBanner } from "@/components/ui/PromoBanner";
 import { VoucherBanner } from "@/components/ui/VoucherBanner";
 import { ChristmasBanner } from "@/components/ui/ChristmasBanner";
 import { christmasOnSale } from "@/config/promotions";
-import { activePromotion, firstVisitPaused } from "@/config/promotions";
+import { activePromotion, firstVisitPaused, activeVoucherOffer } from "@/config/promotions";
 import { Lotti } from "@/components/ui/Lotti";
 import { ExperiencePreview } from "@/components/experiences/ExperiencePreview";
 import {
@@ -100,6 +100,7 @@ export default async function Home({
      promoted: two "cheapest way to try us" prices on one page make the dearer
      one look like an error. The product still works — this is copy only. */
   const pauseFirstVisit = firstVisitPaused();
+  const liveOffer = activeVoucherOffer();
 
   return (
     <PublicShell>
@@ -403,7 +404,7 @@ export default async function Home({
                   {pauseFirstVisit ? (
                     <>
                       <span className="line-through opacity-70">RM{pricing.firstVisit}</span>{" "}
-                      <strong className="text-olive-dark">RM11</strong> with an 11.11 voucher.
+                      <strong className="text-olive-dark">{liveOffer?.price}</strong> with the {liveOffer?.shortName}.
                     </>
                   ) : (
                     <>RM{pricing.firstVisit}.</>
@@ -431,7 +432,7 @@ export default async function Home({
                   eyebrow="Start here"
                   title={
                     pauseFirstVisit
-                      ? "Try our 11.11 promotion voucher"
+                      ? `Try our ${liveOffer?.shortName}`
                       : `Try your first soak — RM${pricing.firstVisit}`
                   }
                 />
@@ -444,7 +445,7 @@ export default async function Home({
                   <>
                     <p className="mt-4 text-[18px] leading-relaxed text-muted">
                       A warm 15-minute leg soak for{" "}
-                      <strong className="text-olive-dark">RM11</strong> with an 11.11 voucher —
+                      <strong className="text-olive-dark">{liveOffer?.price}</strong> with the {liveOffer?.shortName} —
                       an easy way to find out whether fifteen minutes suits you.
                     </p>
                     <p className="mt-3 text-[17px] leading-relaxed text-brown">
@@ -520,10 +521,10 @@ export default async function Home({
         <div className="mx-auto mt-8 max-w-3xl">
           {pauseFirstVisit ? (
             <PromotionCard
-              highlight="RM11"
+              highlight={liveOffer?.price ?? ""}
               title="Or just try a soak first"
-              description="There's no need to commit to a routine today. The 11.11 voucher is a 15-minute soak for RM11 — see how it feels, and decide afterwards."
-              terms="Buy by 11 November 2026, two per person, redeem by 31 December 2026."
+              description={`There's no need to commit to anything today. The ${liveOffer?.shortName} is a 15-minute soak for ${liveOffer?.price} — see how it feels, and decide afterwards.`}
+              terms={`${(liveOffer?.termsShort ?? "").replace(/^./, (c) => c.toUpperCase())}.`}
             />
           ) : (
             <PromotionCard

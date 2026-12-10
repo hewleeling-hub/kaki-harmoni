@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import Image from "next/image";
 import { Button } from "@/components/ui/primitives";
 import { CalendarIcon, CheckIcon } from "@/components/ui/icons";
-import { soakOfferPrice } from "@/config/promotions";
+import { soakOfferPrice, voucherOfferLine } from "@/config/promotions";
 import { businessConfig, launchOffer, SHOW_RETURNING_VISITOR } from "@/config/business";
 
 type Visitor = "first" | "returning";
@@ -113,7 +113,7 @@ function PaymentOptions() {
       </p>
       <p className="mt-2 text-[13.5px] leading-snug text-muted">
         {offer
-          ? "With an 11.11 voucher — buy by 11 Nov, 2 per person, redeem by 31 Dec."
+          ? `${voucherOfferLine()}.`
           : "Pay online now, or at the door when you arrive — the price is the same either way."}
       </p>
     </div>
@@ -224,7 +224,7 @@ export function VisitJourney() {
                     </p>
                     <p className="mt-2 text-[15px] leading-relaxed text-muted">
                       {offerPrice
-                        ? "With an 11.11 voucher — buy by 11 Nov, 2 per person, redeem by 31 Dec."
+                        ? `${voucherOfferLine()}.`
                         : "Pay online or at the door — the price is the same either way."}
                     </p>
                   </div>

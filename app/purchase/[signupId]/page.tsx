@@ -6,7 +6,7 @@ import { PRELAUNCH_MODE, LAUNCH_WINDOW } from "@/lib/config";
 import { formatSlotTime } from "@/lib/slots";
 import { productIdForSlug, FIRST_VISIT_PRODUCT_ID } from "@/config/catalogue";
 import { hasBookedBefore } from "@/lib/customer";
-import { promotionForBookingDate, isPromotionProduct, isVoucherProduct, activeVoucherOffer } from "@/config/promotions";
+import { promotionForBookingDate, isPromotionProduct, isVoucherProduct, activeVoucherOffer, voucherOfferForProduct } from "@/config/promotions";
 import { voucherAllowance, unusedVoucherFor } from "@/lib/vouchers";
 
 export default async function PurchasePage({
@@ -72,7 +72,7 @@ export default async function PurchasePage({
      presentation, not a rule. */
   const voucherOnSale = activeVoucherOffer();
   const voucherAllow = voucherOnSale
-    ? await voucherAllowance(supabase, signup.phone as string | null)
+    ? await voucherAllowance(supabase, signup.phone as string | null, voucherOnSale)
     : null;
 
   /* Already bought one in the band and come back for a date? Then the option
@@ -93,8 +93,21 @@ export default async function PurchasePage({
        must be used, so it would just become a message for someone to chase —
        and `later=1` is a URL anyone can type, so the rule lives here and not
        only in the link that offers it. */
-    if (bookLater) return isVoucherProduct(p.id) && voucherBookable;
-    if (isVoucherProduct(p.id)) return voucherBookable;
+    if (bookLater) {
+      if (!isVoucherProduct(p.id) || !voucherBookable) return false;
+      const offer = voucherOfferForProduct(p.id);
+      const buyable = voucherOnSale?.id === offer?.id && !!voucherAllow?.countable && voucherAllow.remaining > 0;
+      return buyable || heldVoucher?.offer_id === offer?.id;
+    }
+    /* Only the voucher that can actually be bought or used: the one on sale
+       (while this phone has allowance), or the one they already hold. An older
+       offer's product stays off the menu even though its row is still active. */
+    if (isVoucherProduct(p.id)) {
+      const offer = voucherOfferForProduct(p.id);
+      const buyable = voucherOnSale?.id === offer?.id && !!voucherAllow?.countable && voucherAllow.remaining > 0;
+      const holdsIt = heldVoucher?.offer_id === offer?.id;
+      return buyable || holdsIt;
+    }
     return !(isReturning && p.id === FIRST_VISIT_PRODUCT_ID);
   });
 

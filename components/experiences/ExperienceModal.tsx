@@ -14,7 +14,7 @@ import {
   SparklesIcon,
   WavesIcon,
 } from "@/components/ui/icons";
-import { soakOfferPrice } from "@/config/promotions";
+import { soakOfferPrice, voucherOfferLine } from "@/config/promotions";
 import { businessConfig } from "@/config/business";
 import type { Experience } from "@/config/experiences";
 
@@ -216,7 +216,7 @@ export function ExperienceModal({
                   </p>
                   <p className="mt-0.5 text-[12.5px] text-muted">
                     {offerPrice
-                      ? "With an 11.11 voucher — buy by 11 Nov, 2 per person"
+                      ? voucherOfferLine()
                       : `First visit RM${businessConfig.pricing.firstVisit} · save with a package`}
                   </p>
                 </div>

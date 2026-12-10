@@ -1,6 +1,6 @@
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { phoneKeyFor } from "@/lib/customer";
-import { ELEVEN_ELEVEN, type VoucherOffer } from "@/config/promotions";
+import { ELEVEN_ELEVEN, allVoucherOffers, type VoucherOffer } from "@/config/promotions";
 
 /**
  * The per-person voucher cap.
@@ -145,17 +145,23 @@ export function refuseVoucherClaim({
 export async function unusedVoucherFor(
   supabase: ReturnType<typeof createAdminClient>,
   phone: string | null | undefined,
-  offer: VoucherOffer = ELEVEN_ELEVEN,
+  offer?: VoucherOffer,
   today: string = new Date().toISOString().slice(0, 10),
-): Promise<{ id: string; price_myr: number } | null> {
+): Promise<{ id: string; price_myr: number; offer_id: string } | null> {
   const phoneKey = phoneKeyFor(phone);
   if (!phoneKey) return null;
 
+  /* With no offer named, ANY offer's unused voucher counts: somebody who bought
+     an 11.11 voucher and is back in December has still got a paid soak, and one
+     who bought a Christmas voucher can use it into May. Oldest first, so the one
+     expiring soonest is used first. */
+  const offerIds = offer ? [offer.id] : allVoucherOffers().map((o) => o.id);
+
   const { data, error } = await supabase
     .from("vouchers")
-    .select("id, price_myr")
+    .select("id, price_myr, offer_id")
     .eq("phone_normalised", phoneKey)
-    .eq("offer_id", offer.id)
+    .in("offer_id", offerIds)
     .is("purchase_id", null)
     .neq("status", "cancelled")
     .gte("expires_on", today)
@@ -168,5 +174,5 @@ export async function unusedVoucherFor(
      one decides whether to charge, so the failure mode is "they pay again
      and we sort it out", never "a free soak for anyone whose query errored". */
   if (error || !data) return null;
-  return { id: data.id as string, price_myr: Number(data.price_myr) };
+  return { id: data.id as string, price_myr: Number(data.price_myr), offer_id: data.offer_id as string };
 }
