@@ -337,3 +337,34 @@ export function isVoucherProduct(productId: string | null | undefined): boolean 
 export function soakOfferPrice(now: Date = new Date()): string | null {
   return activeVoucherOffer(now)?.price ?? null;
 }
+
+/**
+ * Christmas Special Voucher — one foot-soak session for RM20 (usual RM30),
+ * sold until 31 December 2026 and valid until 31 May 2027. Bought by
+ * WhatsApp enquiry, as the poster says; it is deliberately NOT a VoucherOffer.
+ * VoucherOffers drive the online claim flow, the per-person cap and the
+ * walk-in form, none of which this offer has (yet), so putting it in VOUCHERS
+ * would switch all of that on by accident.
+ *
+ * sellUntil is midnight at the end of 31 December in Kuala Lumpur
+ * (2026-12-31T16:00:00Z), like the 11.11 sale — not 00:00Z, which would end it
+ * at 8am on the last day. The banner renders nothing outside the window.
+ */
+export const CHRISTMAS = {
+  id: "christmas-2026",
+  title: "Christmas Special Voucher",
+  titleZh: "圣诞特别优惠",
+  buys: "1 foot soak session",
+  buysZh: "1次足部水疗浸泡体验",
+  price: "RM20",
+  usualPrice: "RM30",
+  sellFrom: new Date("2026-12-01T00:00:00Z"),
+  sellUntil: new Date("2026-12-31T16:00:00Z"),
+  sellUntilLabel: "31 December 2026",
+  validUntilLabel: "31 May 2027",
+  whatsappMessage: "Hi Kaki Harmoni! I'd like to get the RM20 Christmas Special Voucher.",
+} as const;
+
+export function christmasOnSale(now: Date = new Date()): boolean {
+  return now >= CHRISTMAS.sellFrom && now < CHRISTMAS.sellUntil;
+}

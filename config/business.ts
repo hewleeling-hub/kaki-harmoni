@@ -7,7 +7,7 @@
  * open after launch. Do not invent prices or availability.
  */
 
-import { firstVisitPaused, activeVoucherOffer, ELEVEN_ELEVEN } from "@/config/promotions";
+import { firstVisitPaused, activeVoucherOffer, ELEVEN_ELEVEN, CHRISTMAS, christmasOnSale } from "@/config/promotions";
 import {
   BUSINESS_WHATSAPP_NUMBER,
   BUSINESS_WHATSAPP_DISPLAY,
@@ -670,7 +670,7 @@ export const experienceVideo: { src: string | null; poster?: string; caption?: s
  * the standing rates and the voucher instead of an introductory price the site
  * is no longer offering anywhere else.
  */
-export function faqsNow(now: Date = new Date()): readonly { q: string; a: string }[] {
+function faqsBeforeChristmas(now: Date): readonly { q: string; a: string }[] {
   const base = firstVisitPaused(now)
     ? faqs.map((item) =>
         item.q === "How much is a visit?"
@@ -730,4 +730,28 @@ export function routinePackagesNow(now: Date = new Date()): readonly RoutinePack
         }
       : rung,
   );
+}
+
+
+/**
+ * The FAQ for today. While the Christmas Special Voucher is on sale the public
+ * site shows that offer and nothing about packages, so the package entry goes
+ * and "How much is a visit?" is rewritten to say what is on offer now. Both
+ * revert on their own after 31 December: the check is the same date window the
+ * banner uses (christmasOnSale), run on every request.
+ */
+export function faqsNow(now: Date = new Date()): readonly { q: string; a: string }[] {
+  const base = faqsBeforeChristmas(now);
+  if (!christmasOnSale(now)) return base;
+  const c = CHRISTMAS;
+  return base
+    .filter((item) => item.q !== "How long do I have to use my package?")
+    .map((item) =>
+      item.q === "How much is a visit?"
+        ? {
+            q: item.q,
+            a: `Right now the ${c.title} gets you ${c.buys} for ${c.price} (usual price ${c.usualPrice}). Buy it by ${c.sellUntilLabel} — message us on WhatsApp — and use it by ${c.validUntilLabel}.`,
+          }
+        : item,
+    );
 }

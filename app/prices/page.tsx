@@ -5,6 +5,8 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { SectionHeading, Card, Button, Badge } from "@/components/ui/primitives";
 import { PromotionCard } from "@/components/ui/cards";
 import { PromoBanner } from "@/components/ui/PromoBanner";
+import { ChristmasBanner } from "@/components/ui/ChristmasBanner";
+import { christmasOnSale } from "@/config/promotions";
 import { firstVisitPaused } from "@/config/promotions";
 import { RoutineLadder, PackagePicker, NextStep } from "@/components/ui/conversion";
 import { CalendarIcon, CheckIcon } from "@/components/ui/icons";
@@ -27,12 +29,24 @@ import { reserveHref, isOnSale, PACKAGES_ON_SALE, type CatalogueSlug } from "@/c
  */
 export const revalidate = 600;
 
-export const metadata: Metadata = pageMetadata({
-  title: "Prices & Packages — Kaki Harmoni",
-  description:
-    "A 15-minute soak is RM40, or less with a package: the 5-Day Reset works out at RM32 a visit, down to RM28 on the 30-Day Routine.",
-  path: "/prices",
-});
+/* The title and description follow the same rule as the page: no package
+   wording while the Christmas voucher is on sale (it is what search results
+   would otherwise show). Evaluated per request window via revalidate. */
+export function generateMetadata(): Metadata {
+  return christmasOnSale()
+    ? pageMetadata({
+        title: "Prices — Kaki Harmoni",
+        description:
+          "A warm 15-minute foot soak at Kaki Harmoni. Christmas Special Voucher: one foot soak session for RM20 until 31 December 2026.",
+        path: "/prices",
+      })
+    : pageMetadata({
+        title: "Prices & Packages — Kaki Harmoni",
+        description:
+          "A 15-minute soak is RM40, or less with a package: the 5-Day Reset works out at RM32 a visit, down to RM28 on the 30-Day Routine.",
+        path: "/prices",
+      });
+}
 
 function PriceTile({
   name,
@@ -151,14 +165,19 @@ export default function PricesPage() {
      only the introductory pitch pauses. */
   const pauseFirstVisit = firstVisitPaused();
 
+  /* While the Christmas voucher is on sale this page shows that offer and no
+     package information: the ladder, the picker and the multi-visit passes are
+     hidden, then return on their own after 31 December. */
+  const showPackages = !christmasOnSale();
+
   return (
     <PublicShell>
       {/* No CTA in the header. "Your first visit" sits directly beneath it
           with the same ask, so the two buttons were within a screen of each
           other — and the header one came before the price it was quoting. */}
       <PageHeader
-        title="Prices & Packages"
-        subtitle="Start with one soak. If it suits you, choose how often you'd like to come."
+        title={showPackages ? "Prices & Packages" : "Prices"}
+        subtitle={showPackages ? "Start with one soak. If it suits you, choose how often you'd like to come." : "A warm 15-minute soak, and a Christmas treat while it lasts."}
       />
 
       {/* Above the standing prices on this page only: somebody who came here
@@ -166,6 +185,9 @@ export default function PricesPage() {
           past is the one thing worth interrupting that for. */}
       <div className="mt-8">
         <PromoBanner />
+      </div>
+      <div className="mt-8">
+        <ChristmasBanner />
       </div>
 
       {/* ── Start here ──────────────────────────────────────────────────── */}
@@ -209,6 +231,8 @@ export default function PricesPage() {
       </section>
       )}
 
+      {showPackages && (
+        <>
       {/* ── The routine ladder ──────────────────────────────────────────── */}
       <section className="mt-12">
         <SectionHeading
@@ -228,6 +252,9 @@ export default function PricesPage() {
         <SectionHeading title="Which one is right for me?" />
         <PackagePicker className="mt-6" />
       </section>
+
+        </>
+      )}
 
       {/* ── Single soaks ────────────────────────────────────────────────── */}
       <section className="mt-12">
@@ -264,7 +291,7 @@ export default function PricesPage() {
           (see config/business.ts). The section renders only while there is
           something in it, rather than leaving a heading above an empty grid —
           and comes back on its own if a pass is added. */}
-      {OTHER_PASSES.length > 0 && (
+      {showPackages && OTHER_PASSES.length > 0 && (
       <section id="longer" className="mt-12 scroll-mt-24">
           <SectionHeading
             eyebrow="Also available"
@@ -325,7 +352,7 @@ export default function PricesPage() {
             }
             terms={
               pauseFirstVisit
-                ? `Buy by 11 November 2026, two per person, redeem by 31 December 2026. A single soak is RM${pricing.normal} otherwise. Ask our team in the shop about packages.`
+                ? `Buy by 11 November 2026, two per person, redeem by 31 December 2026. A single soak is RM${pricing.normal} otherwise.`
                 : `${launchOfferNote} After the launch period a first visit is the usual RM${pricing.normal}.`
             }
           />
@@ -334,7 +361,7 @@ export default function PricesPage() {
 
       <NextStep
         title="Questions about anything?"
-        body="Prices, packages, what to expect on the day — ask us whatever you like. Message us, or give us a call if you'd rather talk."
+        body={showPackages ? "Prices, packages, what to expect on the day — ask us whatever you like. Message us, or give us a call if you'd rather talk." : "Prices, what to expect on the day — ask us whatever you like. Message us, or give us a call if you'd rather talk."}
         cta={pauseFirstVisit ? ctaLabels.reserve : ctaLabels.firstVisit}
         href="/#reserve"
         secondary={{

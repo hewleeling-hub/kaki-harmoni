@@ -7,6 +7,8 @@ import { Button, Card, SectionHeading } from "@/components/ui/primitives";
 import { PromotionCard } from "@/components/ui/cards";
 import { PromoBanner } from "@/components/ui/PromoBanner";
 import { VoucherBanner } from "@/components/ui/VoucherBanner";
+import { ChristmasBanner } from "@/components/ui/ChristmasBanner";
+import { christmasOnSale } from "@/config/promotions";
 import { activePromotion, firstVisitPaused } from "@/config/promotions";
 import { Lotti } from "@/components/ui/Lotti";
 import { ExperiencePreview } from "@/components/experiences/ExperiencePreview";
@@ -119,6 +121,12 @@ export default async function Home({
           same time without being the same thing. */}
       <div id="voucher" className="scroll-mt-24 pt-2">
         <VoucherBanner />
+      </div>
+
+      {/* ── Christmas Special Voucher, until 31 December 2026 ──────────── */}
+      {/* Same placement and same self-expiring behaviour as the voucher band. */}
+      <div id="christmas" className="scroll-mt-24 pt-2">
+        <ChristmasBanner />
       </div>
 
       {/* ── Hero — the proposition, in a few seconds ───────────────────── */}
@@ -275,9 +283,12 @@ export default async function Home({
                 the button answers a question the reader is already holding
                 instead of asking them to commit before they know what a soak
                 here is like. */}
-            <Button href="#routine" variant="secondary" className="mt-5">
-              {ctaLabels.routine}
-            </Button>
+            {/* Packages are not shown while the Christmas voucher is on sale. */}
+            {!christmasOnSale() && (
+              <Button href="#routine" variant="secondary" className="mt-5">
+                {ctaLabels.routine}
+              </Button>
+            )}
           </Card>
         </div>
       </section>
@@ -487,6 +498,10 @@ export default async function Home({
         </div>
       </section>
 
+      {/* Hidden while the Christmas voucher is on sale: the site shows that offer
+          and no package information. Comes back on its own after 31 December. */}
+      {!christmasOnSale() && (
+        <>
       {/* ── Then make it a routine ─────────────────────────────────────── */}
       <section id="routine" className="scroll-mt-24 py-10">
         <SectionHeading
@@ -520,6 +535,8 @@ export default async function Home({
           )}
         </div>
       </section>
+        </>
+      )}
 
       {/* ── Inside the shop ────────────────────────────────────────────── */}
       <section className="py-10">
