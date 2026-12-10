@@ -21,8 +21,8 @@ export default async function ConfirmationPage({
   // A voucher that needs no time goes straight to payment, even for a returning
   // visitor who lands here with the link.
   const voucherOffer = activeVoucherOffer();
-  if (voucherOffer?.bookLaterByDefault && option === voucherOffer.slug) {
-    redirect(`/purchase/${id}?later=1&option=${encodeURIComponent(option)}`);
+  if (voucherOffer?.bookLaterByDefault) {
+    redirect(`/purchase/${id}?later=1&option=${encodeURIComponent(voucherOffer.slug)}`);
   }
 
   const supabase = createAdminClient();

@@ -41,8 +41,8 @@ export default async function BookPage({
   const voucherOffer = activeVoucherOffer();
   /* Somebody who came for a voucher that needs no time (Christmas) goes straight
      to paying. The calendar is for a visit; a voucher is a prepaid credit. */
-  if (voucherOffer?.bookLaterByDefault && option === voucherOffer.slug) {
-    redirect(`/purchase/${signupId}?later=1&option=${encodeURIComponent(option)}`);
+  if (voucherOffer?.bookLaterByDefault) {
+    redirect(`/purchase/${signupId}?later=1&option=${encodeURIComponent(voucherOffer.slug)}`);
   }
   /* NOT offered to somebody who already owns a voucher. They have already paid;
      picking a time is the only thing left to do, and "pay now and pick your

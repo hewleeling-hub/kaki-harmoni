@@ -18,7 +18,12 @@ export default function SignupForm() {
   // whole way to checkout rather than stored, so an abandoned signup leaves
   // nothing behind and a shared link still works.
   const optionParam = useSearchParams().get("option");
-  const option = isCatalogueSlug(optionParam) ? optionParam : null;
+  /* While a voucher that is purchase-only is on sale (Christmas), the form is a
+     BUY form for it, whatever link they arrived by: no calendar, no booking.
+     The booking calendar is hidden for the length of that offer. */
+  const liveOffer = activeVoucherOffer();
+  const buyMode = !!liveOffer?.bookLaterByDefault && isCatalogueSlug(liveOffer.slug);
+  const option = buyMode ? (liveOffer!.slug as never) : isCatalogueSlug(optionParam) ? optionParam : null;
   const chosen = option ? offerForSlug(option) : null;
 
   const [name, setName] = useState("");
@@ -35,9 +40,8 @@ export default function SignupForm() {
      screen in between, which would only ask them to book what they are not
      booking. Everything else still lands on the confirmation page. */
   function nextPath(signupId: string): string {
-    const offer = activeVoucherOffer();
-    if (offer?.bookLaterByDefault && option === offer.slug) {
-      return `/purchase/${signupId}?later=1&option=${encodeURIComponent(offer.slug)}`;
+    if (buyMode && liveOffer) {
+      return `/purchase/${signupId}?later=1&option=${encodeURIComponent(liveOffer.slug)}`;
     }
     return withOption(`/confirmation/${signupId}`, option);
   }
@@ -96,14 +100,15 @@ export default function SignupForm() {
       {chosen && (
         <div className="rounded-[14px] border border-olive/30 bg-beige/50 px-4 py-3">
           <p className="text-[13px] font-semibold uppercase tracking-wide text-olive">
-            You&apos;re reserving
+            {buyMode ? "You're buying" : "You're reserving"}
           </p>
           <p className="mt-0.5 text-[16px] font-semibold text-olive-dark">
             {chosen.name} — RM{chosen.price}
           </p>
           <p className="mt-0.5 text-[14px] text-muted">
-            {chosen.visits === 1 ? "1 visit" : `${chosen.visits} visits`} · you can change this
-            before paying.
+            {buyMode
+              ? "Purchase only — book your time on WhatsApp whenever you're ready."
+              : `${chosen.visits === 1 ? "1 visit" : `${chosen.visits} visits`} · you can change this before paying.`}
           </p>
         </div>
       )}
@@ -198,7 +203,7 @@ export default function SignupForm() {
         {submitting && (
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-ivory/40 border-t-ivory" />
         )}
-        {submitting ? "Reserving…" : "Reserve my spot"}
+        {submitting ? (buyMode ? "One moment…" : "Reserving…") : buyMode ? "Buy now" : "Reserve my spot"}
       </button>
     </form>
   );

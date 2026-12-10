@@ -43,7 +43,7 @@ import {
   offerForSlug,
   packageValidityLabel,
 } from "@/config/business";
-import { isCatalogueSlug, isOnSale } from "@/config/catalogue";
+import { isCatalogueSlug, isOnSale, type CatalogueSlug } from "@/config/catalogue";
 
 const STEP_ICONS = { calendar: CalendarIcon, gift: CoffeeIcon, message: MessageIcon, heart: HeartIcon } as const;
 const BENEFITS = [
@@ -88,7 +88,13 @@ export default async function Home({
      Null for a bare /#reserve, or for an unknown or unsellable slug, so the
      first-visit copy below is unchanged for everyone arriving normally. */
   const { option } = await searchParams;
-  const chosenSlug = isCatalogueSlug(option) && isOnSale(option) ? option : null;
+  /* While a purchase-only voucher is on sale (Christmas) the reserve section is
+     always about buying it, whatever option the link carried — the booking
+     calendar is hidden for the length of the offer. */
+  const purchaseOnlyOffer = activeVoucherOffer()?.bookLaterByDefault ? activeVoucherOffer() : null;
+  const chosenSlug = purchaseOnlyOffer && isCatalogueSlug(purchaseOnlyOffer.slug)
+    ? (purchaseOnlyOffer.slug as CatalogueSlug)
+    : isCatalogueSlug(option) && isOnSale(option) ? option : null;
   const chosen = chosenSlug ? offerForSlug(chosenSlug) : null;
 
   /* The running offer, resolved once. Used below to qualify the RM25 promise —
@@ -362,7 +368,7 @@ export default async function Home({
             {chosen ? (
               <>
                 <SectionHeading
-                  eyebrow="You're reserving"
+                  eyebrow={chosenSlug === liveOffer?.slug && liveOffer?.bookLaterByDefault ? "You're buying" : "You're reserving"}
                   title={`${chosen.name} — RM${chosen.price}`}
                 />
                 <p className="mt-4 text-[18px] leading-relaxed text-muted">
