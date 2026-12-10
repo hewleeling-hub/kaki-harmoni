@@ -13,6 +13,7 @@ export default async function VouchersPage() {
 
   // For picking an existing customer on the walk-in form. Read on the server with
   // the service-role client: the tables are not readable from the browser.
+  const offer = currentOrLatestVoucherOffer();
   const customers = await loadVoucherCustomers(createAdminClient(), currentOrLatestVoucherOffer().id);
 
   return (
@@ -22,10 +23,10 @@ export default async function VouchersPage() {
           Vouchers
         </h1>
         <p className="text-black/60 mt-1">
-          RM11 vouchers claimed on the site. Mark one paid when the payment screenshot arrives.
+          {offer.price} vouchers claimed on the site. Mark one paid when the payment screenshot arrives.
         </p>
       </div>
-      <VouchersClient customers={customers} />
+      <VouchersClient customers={customers} maxQuantity={offer.maxPerPerson} unlimited={!!offer.unlimited} redeemByLabel={offer.redeemByLabel} />
     </div>
   );
 }

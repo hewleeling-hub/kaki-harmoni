@@ -43,7 +43,17 @@ const STATUS_STYLE: Record<Voucher["status"], { bg: string; color: string; label
   cancelled: { bg: "rgba(0,0,0,0.06)", color: "rgba(0,0,0,0.4)", label: "Cancelled" },
 };
 
-export default function VouchersClient({ customers }: { customers: VoucherCustomer[] }) {
+export default function VouchersClient({
+  customers,
+  maxQuantity,
+  unlimited,
+  redeemByLabel,
+}: {
+  customers: VoucherCustomer[];
+  maxQuantity: number;
+  unlimited: boolean;
+  redeemByLabel: string;
+}) {
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -329,8 +339,11 @@ export default function VouchersClient({ customers }: { customers: VoucherCustom
                 onChange={(e) => setWQty(Number(e.target.value))}
                 className="w-full rounded-lg border border-black/10 px-3 py-2 text-sm bg-white"
               >
-                <option value={1}>1 voucher</option>
-                <option value={2}>2 vouchers</option>
+                {Array.from({ length: maxQuantity }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n === 1 ? "1 voucher" : `${n} vouchers`}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="text-sm sm:col-span-2">
@@ -369,12 +382,12 @@ export default function VouchersClient({ customers }: { customers: VoucherCustom
             <span>
               Honour the 11.11 price after the offer closed
               <span className="block text-xs text-black/50">
-                Only for a sale you are choosing to honour. The two-per-person limit still applies, and the sale is noted as honoured late.
+                Only for a sale you are choosing to honour. {unlimited ? "" : "The per-person limit still applies, and "}The sale is noted as honoured late.
               </span>
             </span>
           </label>
           <p className="text-xs text-black/50">
-            Counts toward the two-per-person limit on this phone number, and is redeemable until 31 December 2026.
+            {unlimited ? "No per-person limit on this offer" : "Counts toward the per-person limit on this phone number"}, and is redeemable until {redeemByLabel}.
           </p>
           <div className="flex gap-2 justify-end">
             <button type="button" onClick={() => setWalkInOpen(false)} className="text-sm px-4 py-2 rounded-lg text-black/50">

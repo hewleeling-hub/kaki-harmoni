@@ -55,6 +55,9 @@ ok("christmas on sale 11:59pm 31 Dec KL (15:59Z)", offerOnSaleAt(CHRISTMAS, at("
 ok("christmas CLOSED at 00:00 on 1 Jan KL (16:00Z)", !offerOnSaleAt(CHRISTMAS, at("2026-12-31T16:00:00Z")));
 ok("christmas closed 1 Jan midday", !offerOnSaleAt(CHRISTMAS, at("2027-01-01T04:00:00Z")));
 ok("offers never overlap", !(ELEVEN_ELEVEN.sellUntil > CHRISTMAS.sellFrom));
+ok("christmas is unlimited per person with a per-order ceiling", CHRISTMAS.unlimited === true && CHRISTMAS.maxPerPerson === 20 && CHRISTMAS.bookLaterByDefault === true);
+ok("a holder of 50 may still buy more", refuseVoucherClaim({ offer: CHRISTMAS, allowance: { offer: CHRISTMAS, held: 50, remaining: 20, max: 20, countable: true }, wanted: 10, onSale: true }) === null);
+ok("but not more than the per-order ceiling", refuseVoucherClaim({ offer: CHRISTMAS, allowance: { offer: CHRISTMAS, held: 0, remaining: 20, max: 20, countable: true }, wanted: 21, onSale: true })?.reason === "too_many");
 ok("christmas voucher price and redeem date", CHRISTMAS.price === "RM20" && CHRISTMAS.redeemByISO === "2027-05-31");
 ok("package hiding follows the same window", christmasOnSale(at("2026-12-15T04:00:00Z")) && !christmasOnSale(at("2027-01-01T04:00:00Z")));
 

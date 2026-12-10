@@ -89,8 +89,8 @@ export function ChristmasBanner({ now = new Date() }: { now?: Date }) {
           </a>
         </div>
         <p className="mt-2.5 text-[15px] leading-relaxed text-brown">
-          Buy online in a minute — pay now and pick your time later, or book a time now. Up to {c.maxPerPerson} per
-          person. 欢迎 WhatsApp 咨询
+          Buy online in a minute — as many as you like, and no need to book a time: pay now and pick your date
+          later. 欢迎 WhatsApp 咨询
         </p>
       </div>
 

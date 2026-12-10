@@ -59,13 +59,18 @@ export async function voucherAllowance(
      the one outcome a cap exists to prevent. Refusing is recoverable: the
      customer messages us and a human sorts it out. */
   if (error || count === null || count === undefined) {
+    // Nothing to enforce when there is no cap, so a failed count must not block a sale.
+    if (offer.unlimited) {
+      return { offer, held: 0, remaining: offer.maxPerPerson, max: offer.maxPerPerson, countable: true };
+    }
     return { offer, held: 0, remaining: 0, max: offer.maxPerPerson, countable: false };
   }
 
   return {
     offer,
     held: count,
-    remaining: Math.max(0, offer.maxPerPerson - count),
+    // An unlimited offer has no total to run out of; maxPerPerson is its per-order ceiling.
+    remaining: offer.unlimited ? offer.maxPerPerson : Math.max(0, offer.maxPerPerson - count),
     max: offer.maxPerPerson,
     countable: true,
   };

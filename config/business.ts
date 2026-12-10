@@ -677,7 +677,7 @@ function faqsBeforeChristmas(now: Date): readonly { q: string; a: string }[] {
         item.q === "How much is a visit?"
           ? {
               q: item.q,
-              a: `While the ${live.shortName} runs, a Foot Spa soak is ${live.price}${live.usualPrice ? ` (usual price ${live.usualPrice})` : ""} — buy by ${live.sellUntilLabel}, ${live.maxPerPerson} per person, redeem by ${live.redeemByLabel}. After that a single soak is RM${businessConfig.pricing.normal}. Packages work out cheaper again if you come often — ask our team in the shop and they'll set one up for you.`,
+              a: `While the ${live.shortName} runs, a Foot Spa soak is ${live.price}${live.usualPrice ? ` (usual price ${live.usualPrice})` : ""} — buy by ${live.sellUntilLabel}, ${live.unlimited ? "as many as you like" : `${live.maxPerPerson} per person`}, redeem by ${live.redeemByLabel}. After that a single soak is RM${businessConfig.pricing.normal}. Packages work out cheaper again if you come often — ask our team in the shop and they'll set one up for you.`,
             }
           : item,
       )
@@ -694,7 +694,7 @@ function faqsBeforeChristmas(now: Date): readonly { q: string; a: string }[] {
     })
     .map((offer) => ({
       q: `How does the ${offer.shortName} work?`,
-      a: `The ${offer.title} is ${offer.price} a soak${offer.usualPrice ? ` (usual price ${offer.usualPrice})` : ""}. Buy by ${offer.sellUntilLabel}, up to ${offer.maxPerPerson} per person. It must be redeemed by ${offer.redeemByLabel} — after that it can no longer be used. Pick your time when you book, or pay now and choose your time later, as long as you use it by ${offer.redeemByLabel}.`,
+      a: `The ${offer.title} is ${offer.price} a soak${offer.usualPrice ? ` (usual price ${offer.usualPrice})` : ""}. Buy by ${offer.sellUntilLabel}, ${offer.unlimited ? "as many as you like" : `up to ${offer.maxPerPerson} per person`}. It must be redeemed by ${offer.redeemByLabel} — after that it can no longer be used. Pick your time when you book, or pay now and choose your time later, as long as you use it by ${offer.redeemByLabel}.`,
     }));
   if (entries.length === 0) return base;
 

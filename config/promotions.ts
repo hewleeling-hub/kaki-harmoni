@@ -188,6 +188,16 @@ export interface VoucherOffer {
   whatsappMessage?: string;
   /** True when the offer has its own banner component, so the generic band skips it. */
   customBanner?: boolean;
+  /**
+   * No per-person total: anyone may buy as many as they like. `maxPerPerson`
+   * then means the most in ONE order (a sanity ceiling, not a cap on holdings).
+   */
+  unlimited?: boolean;
+  /**
+   * Skip the time picker when buying. The voucher is a prepaid credit, so a
+   * customer who arrives for it goes straight to paying and picks a date later.
+   */
+  bookLaterByDefault?: boolean;
 }
 
 /**
@@ -239,7 +249,8 @@ export const ELEVEN_ELEVEN: VoucherOffer = {
  * the whole site returns to its standing prices at 00:00 on 1 January 2027
  * without anybody touching it.
  *
- * maxPerPerson is 2, as for the 11.11 voucher; the poster states no limit.
+ * No per-person limit (the owner's call): `unlimited`, with 20 as the most in one
+ * order. And no need to choose a time to buy: `bookLaterByDefault`.
  */
 export const CHRISTMAS: VoucherOffer = {
   id: "christmas-2026",
@@ -251,14 +262,16 @@ export const CHRISTMAS: VoucherOffer = {
   price: "RM20",
   unit: "per session",
   buys: "One 15-minute foot soak.",
-  maxPerPerson: 2,
+  maxPerPerson: 20, // per order — see `unlimited`
+  unlimited: true,
+  bookLaterByDefault: true,
   sellFrom: new Date("2026-12-01T00:00:00Z"),
   sellUntil: new Date("2026-12-31T16:00:00Z"),
   sellUntilLabel: "31 December 2026",
   redeemByISO: "2027-05-31",
   redeemByLabel: "31 May 2027",
   shortName: "Christmas voucher",
-  termsShort: "buy by 31 Dec, 2 per person, redeem by 31 May 2027",
+  termsShort: "buy by 31 Dec, as many as you like, redeem by 31 May 2027",
   usualPrice: "RM30",
   whatsappMessage: "Hi Kaki Harmoni! I'd like to get the RM20 Christmas Special Voucher.",
   customBanner: true,
@@ -415,4 +428,9 @@ export function christmasOnSale(now: Date = new Date()): boolean {
 export function voucherOfferLine(now: Date = new Date()): string | null {
   const offer = activeVoucherOffer(now);
   return offer ? `With the ${offer.shortName} — ${offer.termsShort}` : null;
+}
+
+/** "2 per person" for a capped offer, "as many as you like" for an unlimited one. */
+export function perPersonLabel(offer: VoucherOffer): string {
+  return offer.unlimited ? "as many as you like" : `${offer.maxPerPerson} per person`;
 }

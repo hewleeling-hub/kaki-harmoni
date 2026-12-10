@@ -105,7 +105,7 @@ export default function PurchaseForm({
      says this number has two left — asking for a second one it would refuse is
      a dead control. */
   const buyingVoucher = !usingPaidVoucher && isVoucherProduct(selected?.id);
-  const quantityChoices = buyingVoucher ? Math.max(1, Math.min(voucherMaxQuantity, 2)) : 1;
+  const quantityChoices = buyingVoucher ? Math.max(1, voucherMaxQuantity) : 1;
   const effectiveQuantity = quantityChoices > 1 ? quantity : 1;
 
   const subtotal = usingPaidVoucher
@@ -310,34 +310,50 @@ export default function PurchaseForm({
         {quantityChoices > 1 && (
           <div className="mt-3 rounded-xl border-2 border-black/10 bg-white px-4 py-3">
             <p className="text-sm font-medium">How many vouchers?</p>
-            <div className="mt-2 flex gap-2">
-              {Array.from({ length: quantityChoices }, (_, i) => i + 1).map((n) => {
-                const active = effectiveQuantity === n;
-                return (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setQuantity(n)}
-                    aria-pressed={active}
-                    className="min-h-11 flex-1 rounded-lg border-2 px-3 text-sm font-semibold transition"
-                    style={{
-                      borderColor: active ? "var(--lagoon)" : "rgba(0,0,0,0.12)",
-                      background: active ? "rgba(46,125,123,0.07)" : "white",
-                    }}
-                  >
-                    {n === 1 ? "1 voucher" : `${n} vouchers`}
-                    <span className="mt-0.5 block text-xs font-normal text-black/55">
-                      {money(Number(selected?.price_myr ?? 0) * n)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            {quantityChoices <= 4 ? (
+              <div className="mt-2 flex gap-2">
+                {Array.from({ length: quantityChoices }, (_, i) => i + 1).map((n) => {
+                  const active = effectiveQuantity === n;
+                  return (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setQuantity(n)}
+                      aria-pressed={active}
+                      className="min-h-11 flex-1 rounded-lg border-2 px-3 text-sm font-semibold transition"
+                      style={{
+                        borderColor: active ? "var(--lagoon)" : "rgba(0,0,0,0.12)",
+                        background: active ? "rgba(46,125,123,0.07)" : "white",
+                      }}
+                    >
+                      {n === 1 ? "1 voucher" : `${n} vouchers`}
+                      <span className="mt-0.5 block text-xs font-normal text-black/55">
+                        {money(Number(selected?.price_myr ?? 0) * n)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              /* An offer with no per-person limit can run to double figures,
+                 which a row of buttons cannot hold. */
+              <select
+                value={effectiveQuantity}
+                onChange={(e) => setQuantity(Number(e.target.value))}
+                className="mt-2 w-full rounded-lg border-2 border-black/10 bg-white px-3 py-2.5 text-sm font-semibold"
+              >
+                {Array.from({ length: quantityChoices }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n === 1 ? "1 voucher" : `${n} vouchers`} — {money(Number(selected?.price_myr ?? 0) * n)}
+                  </option>
+                ))}
+              </select>
+            )}
             {effectiveQuantity > 1 && (
               <p className="mt-2 text-xs text-black/55">
                 {bookLater
-                  ? "Both are yours to use any time before they expire — we'll arrange the dates with you."
-                  : "One of them books the time you picked; the other is yours to use any time before it expires."}
+                  ? "They are yours to use any time before they expire — we'll arrange the dates with you."
+                  : "One of them books the time you picked; the rest are yours to use any time before they expire."}
               </p>
             )}
           </div>
