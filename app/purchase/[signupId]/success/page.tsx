@@ -57,7 +57,9 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
   const doorWa = whatsAppLink(
     BUSINESS_WHATSAPP_NUMBER,
     [
-      `Hi Kaki Harmoni! I've just booked ${purchase?.product_name ?? "a visit"} and will pay ${money(amount)} at the door.`,
+      hasVoucher
+        ? `Hi Kaki Harmoni! I've just ordered ${purchase?.product_name ?? "a voucher"} and will pay ${money(amount)} at the door.`
+        : `Hi Kaki Harmoni! I've just booked ${purchase?.product_name ?? "a visit"} and will pay ${money(amount)} at the door.`,
       hasBooking ? `Slot: ${purchase?.booking_date} at ${formatSlotTime(purchase?.booking_time)}.` : "",
       hasVoucher
         ? `Payment by ${voucherOffer?.sellUntilLabel} for the ${voucherOffer?.price} price; voucher must be redeemed by ${voucherOffer?.redeemByLabel}.`
@@ -67,6 +69,21 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
       .filter(Boolean)
       .join(" "),
   );
+
+  /* What the customer sends when they message to book a time. It has to match
+     where the money is: someone paying at the door has NOT bought anything yet,
+     and "I've bought my voucher" would tell staff the opposite of the truth. */
+  const voucherBookMessage = (() => {
+    const what = purchase?.product_name ?? voucherOffer?.title ?? "Christmas Special Voucher";
+    const who = `Name: ${signup?.name ?? ""}. Ref: ${refCode}.`;
+    if (isPending && !isPrepay) {
+      return `Hi Kaki Harmoni! I've ordered ${what} (${money(amount)}) and will pay at the door by ${voucherOffer?.sellUntilLabel} for the ${voucherOffer?.price} price. I'd like to book a time. ${who}`;
+    }
+    if (isPending && isPrepay) {
+      return `Hi Kaki Harmoni! I've ordered ${what} (${money(amount)}) and am paying by DuitNow. I'd like to book a time. ${who}`;
+    }
+    return `Hi Kaki Harmoni! I've bought ${what} and would like to book a time. ${who}`;
+  })();
 
   /* A voucher is a purchase, not a reservation, and until the money is in it is
      not confirmed — a prepay is waiting on the transfer, a door payment on the
@@ -127,10 +144,7 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
                 any time before {voucherOffer.redeemByLabel}.
               </p>
               <a
-                href={whatsAppLink(
-                  BUSINESS_WHATSAPP_NUMBER,
-                  `Hi Kaki Harmoni! I've bought my ${voucherOffer.title} and would like to book a time. Name: ${signup?.name ?? ""}. Ref: ${refCode}.`,
-                )}
+                href={whatsAppLink(BUSINESS_WHATSAPP_NUMBER, voucherBookMessage)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 font-semibold text-white"
