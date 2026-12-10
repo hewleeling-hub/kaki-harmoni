@@ -68,7 +68,21 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
       .join(" "),
   );
 
-  const heading = hasBooking
+  /* A voucher is a purchase, not a reservation, and until the money is in it is
+     not confirmed — a prepay is waiting on the transfer, a door payment on the
+     customer turning up. Saying "confirmed" on this screen told people they were
+     done when the payment step was still ahead of them. */
+  const voucherHeading = voucherOffer?.bookLaterByDefault
+    ? !isPending
+      ? "Purchase confirmed!"
+      : isPrepay
+        ? "Scan to pay to complete your purchase"
+        : "Purchase received — pay at the door"
+    : null;
+
+  const heading = voucherHeading
+    ? voucherHeading
+    : hasBooking
     ? "You're all booked!"
     : PRELAUNCH_MODE
     ? "You're on the launch list!"
@@ -147,7 +161,7 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
                 say which. */}
             {purchase.product_name && (
               <p className="text-sm text-black/70">
-                <span className="text-black/45">Booked:</span> {purchase.product_name}
+                <span className="text-black/45">{voucherOffer?.bookLaterByDefault ? "Purchase:" : "Booked:"}</span> {purchase.product_name}
               </p>
             )}
             <p className="text-sm text-black/70">
