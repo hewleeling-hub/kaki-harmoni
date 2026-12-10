@@ -47,10 +47,13 @@ export default async function PurchasePage({
   // Active catalogue for the order picker. If the products table doesn't exist yet
   // (migration 0006 not applied), fall back to an empty list — the form then shows
   // the legacy single first-visit item.
+  const liveVoucher = activeVoucherOffer();
+  // The voucher on sale is listed even if its row is switched off (see
+  // isLiveVoucherProduct); everything else must be active.
   const { data: allProducts } = await supabase
     .from("products")
     .select("id, name, description, price_myr, category")
-    .eq("active", true)
+    .or(liveVoucher ? `active.eq.true,id.eq.${liveVoucher.productId}` : "active.eq.true")
     .order("sort_order", { ascending: true });
 
   // The first visit is a one-per-person offer, so it simply isn't on the menu

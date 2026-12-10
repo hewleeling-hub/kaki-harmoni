@@ -279,6 +279,17 @@ export const CHRISTMAS: VoucherOffer = {
 
 const VOUCHERS: VoucherOffer[] = [ELEVEN_ELEVEN, CHRISTMAS];
 
+/**
+ * Is this product the voucher that is on sale RIGHT NOW? Such a product is
+ * sellable even when its catalogue row is switched off: the row can sit inactive
+ * (invisible to anything that lists "active" products) until its sale window
+ * opens, then sell by itself — no flag to flip on the day, or flip back after.
+ */
+export function isLiveVoucherProduct(productId: string | null | undefined, now: Date = new Date()): boolean {
+  const live = activeVoucherOffer(now);
+  return !!productId && !!live && live.productId === productId;
+}
+
 /** The offer whose product this is, or null for anything that isn't a voucher. */
 export function voucherOfferForProduct(productId: string | null | undefined): VoucherOffer | null {
   return (productId && VOUCHERS.find((v) => v.productId === productId)) || null;

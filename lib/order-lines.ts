@@ -1,5 +1,5 @@
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { voucherOfferForProduct } from "@/config/promotions";
+import { voucherOfferForProduct, isLiveVoucherProduct } from "@/config/promotions";
 
 /**
  * Turning a request's items into priced order lines.
@@ -71,7 +71,7 @@ export async function resolveLines(
 
       for (const req of requested) {
         const p = byId.get(req.product_id as string);
-        if (!p || p.active === false) continue;
+        if (!p || (p.active === false && !isLiveVoucherProduct(p.id))) continue;
 
         const category = String(p.category ?? "service");
         const main = isMainCategory(category);
