@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Lotti } from "@/components/ui/Lotti";
 import { whatsAppLink, BUSINESS_WHATSAPP_NUMBER } from "@/lib/whatsapp";
 import { withOption } from "@/config/catalogue";
 import { ReferralPrompt } from "@/components/visit/ReferralPrompt";
+import { activeVoucherOffer } from "@/config/promotions";
 
 export default async function ConfirmationPage({
   params,
@@ -16,6 +17,14 @@ export default async function ConfirmationPage({
   const { id } = await params;
   // The tier they picked on /prices, still travelling with them.
   const { option } = await searchParams;
+
+  // A voucher that needs no time goes straight to payment, even for a returning
+  // visitor who lands here with the link.
+  const voucherOffer = activeVoucherOffer();
+  if (voucherOffer?.bookLaterByDefault && option === voucherOffer.slug) {
+    redirect(`/purchase/${id}?later=1&option=${encodeURIComponent(option)}`);
+  }
+
   const supabase = createAdminClient();
 
   const { data: signup } = await supabase.from("signups").select("*").eq("id", id).maybeSingle();

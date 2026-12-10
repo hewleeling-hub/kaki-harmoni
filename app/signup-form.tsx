@@ -5,6 +5,7 @@ import { MARKETING_CONSENT_LABEL } from "@/config/consent";
 import { useRouter, useSearchParams } from "next/navigation";
 import { isCatalogueSlug, withOption } from "@/config/catalogue";
 import { offerForSlug } from "@/config/business";
+import { activeVoucherOffer } from "@/config/promotions";
 
 
 const inputClass =
@@ -28,6 +29,18 @@ export default function SignupForm() {
   const [submitting, setSubmitting] = useState(false);
   const [fieldError, setFieldError] = useState<{ field?: string; message: string } | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
+
+  /* Where to go once the details are saved. A voucher that needs no time (the
+     Christmas one) goes STRAIGHT to payment — no "book your appointment slot"
+     screen in between, which would only ask them to book what they are not
+     booking. Everything else still lands on the confirmation page. */
+  function nextPath(signupId: string): string {
+    const offer = activeVoucherOffer();
+    if (offer?.bookLaterByDefault && option === offer.slug) {
+      return `/purchase/${signupId}?later=1&option=${encodeURIComponent(offer.slug)}`;
+    }
+    return withOption(`/confirmation/${signupId}`, option);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,7 +69,7 @@ export default function SignupForm() {
       if (!res.ok) {
         if (res.status === 409 && data.signup_id) {
           // Returning visitor with the same email — take them straight back to their spot.
-          router.push(withOption(`/confirmation/${data.signup_id}`, option));
+          router.push(nextPath(data.signup_id));
           return;
         }
         if (data.field) {
@@ -68,7 +81,7 @@ export default function SignupForm() {
         return;
       }
 
-      router.push(withOption(`/confirmation/${data.signup.id}`, option));
+      router.push(nextPath(data.signup.id));
     } catch {
       setBannerError("Something went wrong. Please try again.");
       setSubmitting(false);
