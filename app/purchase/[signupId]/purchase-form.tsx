@@ -377,8 +377,20 @@ export default function PurchaseForm({
           <div className="grid gap-2">
             {/* Neither option is "best value" any more — they cost the same,
                 so the only difference is when you'd rather pay. */}
-            {timingOption("prepay", "Prepay", 0, "Secures your slot before you arrive.")}
-            {timingOption("door", "Pay at the door", 0, "Settle it with us when you arrive.")}
+            {timingOption(
+              "prepay",
+              "Prepay",
+              0,
+              buyingVoucher ? "Pay now by DuitNow — your voucher is confirmed once we receive it." : "Secures your slot before you arrive.",
+            )}
+            {timingOption(
+              "door",
+              "Pay at the door",
+              0,
+              buyingVoucher
+                ? `Pay at the shop — by ${voucherOfferForProduct(selected?.id)?.sellUntilLabel} for the ${voucherOfferForProduct(selected?.id)?.price} price.`
+                : "Settle it with us when you arrive.",
+            )}
           </div>
         )}
         {effectiveTiming === "prepay" && (
@@ -390,10 +402,21 @@ export default function PurchaseForm({
         {/* Outside the prepay box on purpose: the deadline holds whichever way
             they pay, and the voucher can be paid for at the door too. */}
         {buyingVoucher && (
-          <p className="text-xs font-semibold mt-2 rounded-lg px-3 py-2" style={{ background: "rgba(201,124,93,0.12)", color: "#8a4a30" }}>
-            Your {voucherOfferForProduct(selected?.id)?.shortName ?? "voucher"} can only be redeemed until{" "}
-            {voucherOfferForProduct(selected?.id)?.redeemByLabel}.
-          </p>
+          <div className="mt-2 space-y-1.5">
+            {/* The deadline for the offer price, said where the choice is made:
+                paying at the door is allowed, but only until the sale ends. */}
+            {effectiveTiming === "door" && (
+              <p className="text-xs font-semibold rounded-lg px-3 py-2" style={{ background: "rgba(201,124,93,0.12)", color: "#8a4a30" }}>
+                If you pay at the door, payment must be made by{" "}
+                {voucherOfferForProduct(selected?.id)?.sellUntilLabel} for the{" "}
+                {voucherOfferForProduct(selected?.id)?.price} price to be valid.
+              </p>
+            )}
+            <p className="text-xs font-semibold rounded-lg px-3 py-2" style={{ background: "rgba(201,124,93,0.12)", color: "#8a4a30" }}>
+              Your {voucherOfferForProduct(selected?.id)?.shortName ?? "voucher"} can only be redeemed until{" "}
+              {voucherOfferForProduct(selected?.id)?.redeemByLabel}.
+            </p>
+          </div>
         )}
       </div>
 
