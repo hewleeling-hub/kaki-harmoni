@@ -231,10 +231,12 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
               className="flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 font-semibold text-white"
               style={{ background: "#25D366" }}
             >
-              WhatsApp us to confirm
+              {voucherOffer?.bookLaterByDefault ? "WhatsApp to notify us" : "WhatsApp us to confirm"}
             </a>
             <p className="text-xs text-black/45">
-              Tap to send us your booking details so we can note it down.
+              {voucherOffer?.bookLaterByDefault
+                ? "Tap to notify us of your purchase so we can note it down."
+                : "Tap to send us your booking details so we can note it down."}
             </p>
           </div>
         )}
