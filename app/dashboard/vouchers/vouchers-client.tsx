@@ -43,16 +43,26 @@ const STATUS_STYLE: Record<Voucher["status"], { bg: string; color: string; label
   cancelled: { bg: "rgba(0,0,0,0.06)", color: "rgba(0,0,0,0.4)", label: "Cancelled" },
 };
 
-export default function VouchersClient({
-  customers,
-  maxQuantity,
-  unlimited,
-  redeemByLabel,
-}: {
-  customers: VoucherCustomer[];
+type PromoOption = {
+  id: string;
+  title: string;
+  price: string;
+  priceNumber: number;
   maxQuantity: number;
   unlimited: boolean;
   redeemByLabel: string;
+  window: string;
+  isCurrent: boolean;
+};
+
+export default function VouchersClient({
+  customers,
+  promos,
+  normal,
+}: {
+  customers: VoucherCustomer[];
+  promos: PromoOption[];
+  normal: { price: number; maxQuantity: number };
 }) {
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,6 +83,17 @@ export default function VouchersClient({
   const [wMethod, setWMethod] = useState("cash");
   const [wConsent, setWConsent] = useState(false);
   const [wAfterClose, setWAfterClose] = useState(false);
+  // What is being sold: a special promo (which one is picked below) or a normal
+  // prepaid soak at the standard price. A discount can be taken off either.
+  const [wSaleType, setWSaleType] = useState<"promo" | "normal">("promo");
+  const [wOfferId, setWOfferId] = useState(() => (promos.find((p) => p.isCurrent) ?? promos[promos.length - 1])?.id ?? "");
+  const [wDiscount, setWDiscount] = useState("0");
+  const promo = promos.find((p) => p.id === wOfferId) ?? promos[promos.length - 1];
+  const isNormal = wSaleType === "normal";
+  const maxQuantity = isNormal ? normal.maxQuantity : promo.maxQuantity;
+  const listPrice = isNormal ? normal.price : promo.priceNumber;
+  const discountPct = Number(wDiscount);
+  const unitPrice = Number.isFinite(discountPct) ? Math.round(listPrice * (1 - discountPct / 100) * 100) / 100 : listPrice;
   // The day they paid. Today by default; set earlier for a payment that came in
   // before it was written down — the 11.11 offer is judged by this date.
   const [wSoldOn, setWSoldOn] = useState(() => todayKL());
@@ -178,7 +199,18 @@ export default function VouchersClient({
       const res = await fetch("/api/vouchers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: wName, phone: wPhone, quantity: wQty, payment_method: wMethod, marketing_consent: wConsent, sold_on: wSoldOn, after_close: wAfterClose }),
+        body: JSON.stringify({
+          name: wName,
+          phone: wPhone,
+          quantity: wQty,
+          payment_method: wMethod,
+          marketing_consent: wConsent,
+          sold_on: wSoldOn,
+          after_close: !isNormal && wAfterClose,
+          sale_type: wSaleType,
+          offer_id: isNormal ? undefined : wOfferId,
+          discount_pct: discountPct || 0,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Could not record the sale.");
@@ -193,6 +225,7 @@ export default function VouchersClient({
       setWConsent(false);
       setWSoldOn(todayKL());
       setWAfterClose(false);
+      setWDiscount("0");
       setPicked(null);
       setPickQuery("");
       setWalkInOpen(false);
@@ -332,6 +365,52 @@ export default function VouchersClient({
                 className="w-full rounded-lg border border-black/10 px-3 py-2 text-sm"
               />
             </label>
+            <label className="text-sm sm:col-span-2">
+              <span className="block mb-1 text-black/60">Type of sale</span>
+              <select
+                value={wSaleType}
+                onChange={(e) => {
+                  setWSaleType(e.target.value as "promo" | "normal");
+                  setWQty(1);
+                  setWAfterClose(false);
+                }}
+                className="w-full rounded-lg border border-black/10 px-3 py-2 text-sm bg-white sm:w-72"
+              >
+                <option value="promo">Special promo voucher</option>
+                <option value="normal">Normal prepaid soak — RM{normal.price}</option>
+              </select>
+            </label>
+            {!isNormal && (
+              <label className="text-sm sm:col-span-2">
+                <span className="block mb-1 text-black/60">Which promo</span>
+                <select
+                  value={wOfferId}
+                  onChange={(e) => {
+                    setWOfferId(e.target.value);
+                    setWQty(1);
+                  }}
+                  className="w-full rounded-lg border border-black/10 px-3 py-2 text-sm bg-white sm:w-72"
+                >
+                  {promos.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title} — {p.price}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className="text-sm">
+              <span className="block mb-1 text-black/60">Discount % (optional)</span>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                step="0.01"
+                value={wDiscount}
+                onChange={(e) => setWDiscount(e.target.value)}
+                className="w-full rounded-lg border border-black/10 px-3 py-2 text-sm"
+              />
+            </label>
             <label className="text-sm">
               <span className="block mb-1 text-black/60">How many vouchers</span>
               <select
@@ -357,7 +436,9 @@ export default function VouchersClient({
                 className="w-full rounded-lg border border-black/10 px-3 py-2 text-sm sm:w-48"
               />
               <span className="mt-1 block text-xs text-black/50">
-                Today unless the payment came in earlier. The 11.11 offer counts payments made up to 11 November.
+                {isNormal
+                  ? "Today unless the payment came in earlier — any past date is fine."
+                  : `Today unless the payment came in earlier. ${promo.title} counts payments made ${promo.window}.`}
               </span>
             </label>
             <label className="text-sm">
@@ -377,17 +458,25 @@ export default function VouchersClient({
             <input type="checkbox" className="mt-1" checked={wConsent} onChange={(e) => setWConsent(e.target.checked)} />
             <span>{MARKETING_CONSENT_STAFF_LABEL}</span>
           </label>
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1" checked={wAfterClose} onChange={(e) => setWAfterClose(e.target.checked)} />
-            <span>
-              Honour the 11.11 price after the offer closed
-              <span className="block text-xs text-black/50">
-                Only for a sale you are choosing to honour. {unlimited ? "" : "The per-person limit still applies, and "}The sale is noted as honoured late.
+          {!isNormal && (
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={wAfterClose} onChange={(e) => setWAfterClose(e.target.checked)} />
+              <span>
+                Honour the {promo.title} price after the offer closed
+                <span className="block text-xs text-black/50">
+                  Only for a sale you are choosing to honour. {promo.unlimited ? "" : "The per-person limit still applies, and "}The sale is noted as honoured late.
+                </span>
               </span>
-            </span>
-          </label>
+            </label>
+          )}
           <p className="text-xs text-black/50">
-            {unlimited ? "No per-person limit on this offer" : "Counts toward the per-person limit on this phone number"}, and is redeemable until {redeemByLabel}.
+            {isNormal
+              ? "No limit on how many, and valid for 6 months from the day they paid."
+              : `${promo.unlimited ? "No per-person limit on this offer" : "Counts toward the per-person limit on this phone number"}, and is redeemable until ${promo.redeemByLabel}.`}
+          </p>
+          <p className="text-sm">
+            Each voucher: <b>{money(unitPrice)}</b>
+            {discountPct > 0 ? ` (${money(listPrice)} less ${discountPct}%)` : ""} · Total <b>{money(unitPrice * wQty)}</b>
           </p>
           <div className="flex gap-2 justify-end">
             <button type="button" onClick={() => setWalkInOpen(false)} className="text-sm px-4 py-2 rounded-lg text-black/50">

@@ -445,3 +445,21 @@ export function voucherOfferLine(now: Date = new Date()): string | null {
 export function perPersonLabel(offer: VoucherOffer): string {
   return offer.unlimited ? "as many as you like" : `${offer.maxPerPerson} per person`;
 }
+
+/**
+ * The "Normal" prepaid soak: a regular soak paid for in advance and used later,
+ * recorded by staff at the counter. NOT a VoucherOffer and NOT in VOUCHERS on
+ * purpose — it has no sale window, so putting it there would make
+ * activeVoucherOffer() return it forever and switch the public site's voucher
+ * banners and first-visit pause on permanently. It is staff-only: it lives only
+ * in the dashboard form, and its product row is inactive.
+ *
+ * Valid 6 months from the day paid (the same as packages). Priced from the
+ * catalogue row, never from the request.
+ */
+export const PREPAID_SOAK = {
+  id: "standard-prepaid",
+  productId: "c0000000-0000-0000-0000-000000000012",
+  title: "Prepaid Soak",
+  maxPerOrder: 20,
+} as const;

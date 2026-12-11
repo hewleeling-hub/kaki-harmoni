@@ -5,7 +5,8 @@ import { requireStaff } from "@/lib/auth";
 import { logActivity, logAudit } from "@/lib/activity";
 import { findOrCreateCustomer, phoneKeyFor, recordMarketingConsent } from "@/lib/customer";
 import { voucherAllowance, refuseVoucherClaim } from "@/lib/vouchers";
-import { currentOrLatestVoucherOffer, offerOnSaleAt } from "@/config/promotions";
+import { allVoucherOffers, currentOrLatestVoucherOffer, offerOnSaleAt, PREPAID_SOAK } from "@/config/promotions";
+import { packageExpiry } from "@/lib/packages";
 
 // GET /api/vouchers — every voucher with its owner and booked slot (staff only).
 //
@@ -52,7 +53,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Staff only." }, { status: 401 });
   }
 
-  let body: { name?: string; phone?: string; quantity?: number; payment_method?: string; marketing_consent?: boolean; sold_on?: string; after_close?: boolean };
+  let body: {
+    name?: string;
+    phone?: string;
+    quantity?: number;
+    payment_method?: string;
+    marketing_consent?: boolean;
+    sold_on?: string;
+    after_close?: boolean;
+    sale_type?: string;
+    offer_id?: string;
+    discount_pct?: number;
+  };
   try {
     body = await request.json();
   } catch {
@@ -63,72 +75,91 @@ export async function POST(request: NextRequest) {
   const phone = body.phone?.trim().slice(0, 40);
   const quantity = Number(body.quantity ?? 1);
   const method = METHODS[body.payment_method ?? "cash"];
+  const discount = Number(body.discount_pct ?? 0);
 
   if (!name) return NextResponse.json({ error: "Enter the customer's name." }, { status: 400 });
   if (!phone || !phoneKeyFor(phone)) {
-    return NextResponse.json({ error: "Enter a phone number — it is how the two-per-person limit is counted." }, { status: 400 });
+    return NextResponse.json({ error: "Enter a phone number so the voucher can be found again." }, { status: 400 });
   }
   if (!method) return NextResponse.json({ error: "Choose how they paid." }, { status: 400 });
+  if (!Number.isFinite(discount) || discount < 0 || discount > 100) {
+    return NextResponse.json({ error: "Discount must be between 0 and 100%." }, { status: 400 });
+  }
 
-  const offer = currentOrLatestVoucherOffer();
+  /* TWO KINDS OF SALE.
+       "promo"  — a special-offer voucher (11.11 or Christmas), under THAT offer's
+                  own window, per-person limit and redeem-by date.
+       "normal" — a regular prepaid soak at the standard price: no promotion, no
+                  window, no limit, valid six months from the day it was paid.
+     The staff form picks between them; the server decides everything else. */
+  const isNormal = body.sale_type === "normal";
+  const offer = isNormal
+    ? null
+    : (allVoucherOffers().find((o) => o.id === body.offer_id) ?? currentOrLatestVoucherOffer());
+  const productId = isNormal ? PREPAID_SOAK.productId : offer!.productId;
+  const offerId = isNormal ? PREPAID_SOAK.id : offer!.id;
+  const maxQuantity = isNormal ? PREPAID_SOAK.maxPerOrder : offer!.maxPerPerson;
 
   /* WHEN they paid, not when it is being written down. Staff often record a
-     payment (an e-wallet transfer, say) a day or more after it arrived, and the
-     offer ends at midnight on 11 November: judging by "today" would refuse
-     somebody who paid on the 10th just because the entry was made on the 12th.
-     So the sale date is a field, defaulting to today, and the offer window is
-     checked against THAT. It cannot be in the future, and a date outside the
-     window is refused exactly as a live sale outside it would be. */
+     payment a day or more after it arrived, and an offer ends at a fixed moment:
+     judging by "today" would refuse somebody who paid inside the window just
+     because the entry was made after it. So the sale date is a field, defaulting
+     to today, and a promo's window is checked against THAT. It cannot be in the
+     future. */
   const todayKL = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" });
   const soldOn = body.sold_on?.trim() || todayKL;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(soldOn) || soldOn > todayKL) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(soldOn) || Number.isNaN(Date.parse(`${soldOn}T00:00:00Z`)) || soldOn > todayKL) {
     return NextResponse.json({ error: "Choose the date they paid — it can't be in the future." }, { status: 400 });
   }
   const backdated = soldOn < todayKL;
   // Midday Kuala Lumpur on that day: unambiguously inside it, whatever the time zone.
   const saleMoment = backdated ? new Date(`${soldOn}T12:00:00+08:00`) : new Date();
-  /* The owner's one-off override: honour the offer price for a sale made AFTER it
-     closed. Staff tick it on the form for that sale only — the public site stays
-     closed, the two-per-person cap still applies, and a date before the offer
-     opened is still refused. It only does anything when the offer really was
-     closed on that date. The sale note and activity log say it was honoured late. */
-  const regularlyOnSale = offerOnSaleAt(offer, saleMoment);
-  const honouredLate = !regularlyOnSale && body.after_close === true && saleMoment >= offer.sellFrom;
-  const onSale = regularlyOnSale || honouredLate;
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > offer.maxPerPerson) {
-    return NextResponse.json({ error: `Choose 1 to ${offer.maxPerPerson} vouchers.` }, { status: 400 });
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > maxQuantity) {
+    return NextResponse.json({ error: `Choose 1 to ${maxQuantity} vouchers.` }, { status: 400 });
   }
 
   const admin = createAdminClient();
 
-  // The cap and the sale window, before anything is written — a refused sale
-  // must not leave a customer row behind.
-  const refusal = refuseVoucherClaim({
-    offer,
-    allowance: await voucherAllowance(admin, phone, offer),
-    wanted: quantity,
-    onSale,
-  });
-  if (refusal) {
-    // The commonest cause by far after the offer ends: the entry is dated today.
-    const hint =
-      refusal.reason === "sale_closed" && !backdated
-        ? ` If they paid on or before ${offer.sellUntilLabel}, set the date they paid to that day.`
-        : "";
-    return NextResponse.json({ error: refusal.message + hint, reason: refusal.reason }, { status: 409 });
+  /* The owner's one-off override for a promo: honour the offer price for a sale
+     made AFTER it closed (staff tick it for that sale only). The limit still
+     applies, and a date before the offer opened is still refused. */
+  let honouredLate = false;
+  if (offer) {
+    const regularlyOnSale = offerOnSaleAt(offer, saleMoment);
+    honouredLate = !regularlyOnSale && body.after_close === true && saleMoment >= offer.sellFrom;
+
+    // The cap and the sale window, before anything is written — a refused sale
+    // must not leave a customer row behind.
+    const refusal = refuseVoucherClaim({
+      offer,
+      allowance: await voucherAllowance(admin, phone, offer),
+      wanted: quantity,
+      onSale: regularlyOnSale || honouredLate,
+    });
+    if (refusal) {
+      // The commonest cause after an offer ends: the entry is dated today.
+      const hint =
+        refusal.reason === "sale_closed" && !backdated
+          ? ` If they paid on or before ${offer.sellUntilLabel}, set the date they paid to that day.`
+          : "";
+      return NextResponse.json({ error: refusal.message + hint, reason: refusal.reason }, { status: 409 });
+    }
   }
 
-  // The price is the catalogue's, never the request's.
+  // The price is the catalogue's, never the request's — less any discount staff entered.
   const { data: product } = await admin
     .from("products")
     .select("id, name, price_myr")
-    .eq("id", offer.productId)
+    .eq("id", productId)
     .maybeSingle();
   if (!product) {
-    return NextResponse.json({ error: "Could not find the voucher in the catalogue." }, { status: 500 });
+    return NextResponse.json({ error: "Could not find that voucher in the catalogue." }, { status: 500 });
   }
-  const unit = Number(product.price_myr);
+  const listPrice = Number(product.price_myr);
+  const unit = Math.round(listPrice * (1 - discount / 100) * 100) / 100;
   const total = Math.round(unit * quantity * 100) / 100;
+  const label = discount > 0 ? `${product.name} (${discount}% off)` : product.name;
+  const expiresOn = isNormal ? packageExpiry(soldOn) : offer!.redeemByISO;
 
   const found = await findOrCreateCustomer(admin, { name, phone, source: "Walk-in" });
   if (!found) {
@@ -153,7 +184,7 @@ export async function POST(request: NextRequest) {
     .from("purchases")
     .insert({
       signup_id: customer.id,
-      product_name: quantity > 1 ? `${quantity}× ${product.name}` : product.name,
+      product_name: quantity > 1 ? `${quantity}× ${label}` : label,
       amount_myr: total,
       payment_method: method,
       status: "confirmed",
@@ -170,12 +201,19 @@ export async function POST(request: NextRequest) {
   const { error: itemError } = await admin.from("order_items").insert({
     purchase_id: purchase.id,
     product_id: product.id,
-    product_name: product.name,
+    product_name: label,
     quantity,
     unit_price_myr: unit,
     line_total_myr: total,
   });
   if (itemError) console.error("walk-in order_items insert failed:", itemError.message);
+
+  const notes =
+    (backdated
+      ? `Walk-in sale recorded by ${actor} on ${todayKL}; paid ${soldOn}.`
+      : `Walk-in sale recorded by ${actor}.`) +
+    (discount > 0 ? ` ${discount}% discount.` : "") +
+    (honouredLate && offer ? ` Offer honoured after it closed (${offer.sellUntilLabel}).` : "");
 
   // ONE ROW PER VOUCHER, unattached: the cap counts rows, and no slot means
   // nothing is booked against them yet.
@@ -185,18 +223,14 @@ export async function POST(request: NextRequest) {
       Array.from({ length: quantity }, () => ({
         signup_id: customer.id,
         phone_normalised: phoneKeyFor(phone),
-        offer_id: offer.id,
+        offer_id: offerId,
         product_id: product.id,
         price_myr: unit,
         status: "paid",
         paid_at: now,
-        expires_on: offer.redeemByISO,
+        expires_on: expiresOn,
         purchase_id: null,
-        notes:
-          (backdated
-            ? `Walk-in sale recorded by ${actor} on ${todayKL}; paid ${soldOn}.`
-            : `Walk-in sale recorded by ${actor}.`) +
-          (honouredLate ? ` Offer honoured after it closed (${offer.sellUntilLabel}).` : ""),
+        notes,
         ...dated,
       })),
     )
@@ -226,7 +260,15 @@ export async function POST(request: NextRequest) {
     entity_id: purchase.id,
     action: "walk_in_voucher_sold",
     actor,
-    metadata: { quantity, payment_method: method, ...(honouredLate ? { honoured_after_close: true } : {}), ...(backdated ? { paid_on: soldOn, recorded_on: todayKL } : {}) },
+    metadata: {
+      quantity,
+      payment_method: method,
+      sale_type: isNormal ? "normal" : "promo",
+      offer_id: offerId,
+      ...(discount > 0 ? { discount_pct: discount } : {}),
+      ...(honouredLate ? { honoured_after_close: true } : {}),
+      ...(backdated ? { paid_on: soldOn, recorded_on: todayKL } : {}),
+    },
   });
   await logAudit(supabase, {
     table_name: "purchases",
@@ -242,6 +284,7 @@ export async function POST(request: NextRequest) {
       purchase_id: purchase.id,
       quantity,
       total,
+      expires_on: expiresOn,
       customer: { name: customer.name, customer_no: customer.customer_no, created: found.created },
     },
     { status: 201 },
