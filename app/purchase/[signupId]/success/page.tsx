@@ -80,7 +80,7 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
       return `Hi Kaki Harmoni! I've ordered ${what} (${money(amount)}) and will pay at the door by ${voucherOffer?.sellUntilLabel} for the ${voucherOffer?.price} price. I'd like to book a time. ${who}`;
     }
     if (isPending && isPrepay) {
-      return `Hi Kaki Harmoni! I've ordered ${what} (${money(amount)}) and am paying by DuitNow. I'd like to book a time. ${who}`;
+      return `Hi Kaki Harmoni! I've ordered ${what} and paid ${money(amount)} by DuitNow. I'd like to book a time. ${who}`;
     }
     return `Hi Kaki Harmoni! I've bought ${what} and would like to book a time. ${who}`;
   })();
@@ -140,8 +140,12 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
           voucherOffer?.bookLaterByDefault ? (
             <div className="space-y-3">
               <p className="text-black/70">
-                Thanks! To book your time, message us on WhatsApp — whenever you&apos;re ready,
-                any time before {voucherOffer.redeemByLabel}.
+                {isPending
+                  ? isPrepay
+                    ? "Once you've paid, message us on WhatsApp to let us know and to book your time — any time before "
+                    : "Message us on WhatsApp to let us know about your order and to book your time — any time before "
+                  : "Thanks! To book your time, message us on WhatsApp — whenever you're ready, any time before "}
+                {voucherOffer.redeemByLabel}.
               </p>
               <a
                 href={whatsAppLink(BUSINESS_WHATSAPP_NUMBER, voucherBookMessage)}
@@ -150,7 +154,7 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
                 className="flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 font-semibold text-white"
                 style={{ background: "#25D366" }}
               >
-                WhatsApp us to book your time
+                {isPending ? "WhatsApp to notify us and book your time" : "WhatsApp us to book your time"}
               </a>
             </div>
           ) : (
@@ -216,8 +220,10 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
               className="mx-auto w-56 rounded-lg bg-white"
             />
             <p className="text-xs text-black/55">
-              Open any bank or e-wallet app, scan, and pay {money(amount)}. Your spot is
-              locked once we receive it — fully refundable until your slot is confirmed.
+              Open any bank or e-wallet app, scan, and pay {money(amount)}.{" "}
+              {voucherOffer?.bookLaterByDefault
+                ? "Your voucher is confirmed once we receive it."
+                : "Your spot is locked once we receive it — fully refundable until your slot is confirmed."}
             </p>
             {hasVoucher && (
               <p className="text-xs font-medium text-black/70">
@@ -225,6 +231,8 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
                 {voucherOffer?.shortName} can only be redeemed until {voucherOffer?.redeemByLabel}.
               </p>
             )}
+            {!voucherOffer?.bookLaterByDefault && (
+              <>
             <a
               href={paidWa}
               target="_blank"
@@ -237,6 +245,8 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
             <p className="text-xs text-black/45">
               Tap after paying and we&apos;ll confirm your spot within the day.
             </p>
+              </>
+            )}
           </div>
         )}
 
@@ -252,6 +262,8 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
                 {voucherOffer?.redeemByLabel}.
               </p>
             )}
+            {!voucherOffer?.bookLaterByDefault && (
+              <>
             <a
               href={doorWa}
               target="_blank"
@@ -266,6 +278,8 @@ export default async function PurchaseSuccessPage({ params }: { params: Promise<
                 ? "Tap to notify us of your purchase so we can note it down."
                 : "Tap to send us your booking details so we can note it down."}
             </p>
+              </>
+            )}
           </div>
         )}
 
