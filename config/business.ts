@@ -787,7 +787,7 @@ export function faqsNow(now: Date = new Date()): readonly { q: string; a: string
      that describe picking a slot online would be wrong for the length of the offer. */
   const offer = activeVoucherOffer(now);
   const until = offer?.redeemByLabel ?? "31 May 2027";
-  const byWhatsApp = `Right now you buy your voucher online first, then message us on WhatsApp to book your time — whenever you're ready, any time before ${until}.`;
+  const byWhatsApp = `Right now you buy your ${offer?.title ?? "voucher"} online first, then message us on WhatsApp to book your time — whenever you're ready, any time before ${until}.`;
   return base
     .filter((item) => item.q !== "How long do I have to use my package?")
     .map((item) => {
