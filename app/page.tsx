@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/icons";
 import {
   businessConfig,
-  visitSteps,
+  visitStepsNow,
   whatsappLink,
   proposition,
   ctaLabels,
@@ -338,7 +338,7 @@ export default async function Home({
       <section className="py-10">
         <SectionHeading center eyebrow="Your relaxing visit" title="How it works, in four easy steps" />
         <ol className="mx-auto mt-8 grid max-w-4xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {visitSteps.map((step) => {
+          {visitStepsNow().map((step) => {
             const Icon = STEP_ICONS[step.icon as keyof typeof STEP_ICONS] ?? UsersIcon;
             return (
               <li key={step.number} className="rounded-[22px] border border-line bg-ivory p-5 text-center shadow-[var(--shadow-warm)]">

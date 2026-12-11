@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import Image from "next/image";
 import { Button } from "@/components/ui/primitives";
 import { CalendarIcon, CheckIcon } from "@/components/ui/icons";
-import { soakOfferPrice, voucherOfferLine } from "@/config/promotions";
+import { soakOfferPrice, voucherOfferLine, activeVoucherOffer } from "@/config/promotions";
 import { businessConfig, launchOffer, SHOW_RETURNING_VISITOR } from "@/config/business";
 
 type Visitor = "first" | "returning";
@@ -64,6 +64,33 @@ const STAGE_ONE_NOTE: Record<Visitor, string> = {
   first: "First visit? Enjoy our special opening rate.",
   returning: "Already been here? Simply book your next soak.",
 };
+
+/**
+ * While a purchase-only voucher is on sale (Christmas) there is no calendar, so
+ * the first two stages become: buy it, then pay and book the time on WhatsApp.
+ * The rest of the journey — arriving, soaking, staying — is unchanged.
+ */
+function stagesNow(): typeof STAGES {
+  const offer = activeVoucherOffer();
+  if (!offer?.bookLaterByDefault) return STAGES;
+  return [
+    {
+      ...STAGES[0],
+      title: "Buy your voucher",
+      lead: "Choose how many you'd like.",
+      text: `Buy online in a minute — as many as you like, no need to choose a time.`,
+    },
+    {
+      ...STAGES[1],
+      title: "Pay & book on WhatsApp",
+      lead: `Pay online, or at the door by ${offer.sellUntilLabel}.`,
+      text: `Then message us on WhatsApp to let us know and book your time — any time before ${offer.redeemByLabel}.`,
+    },
+    STAGES[2],
+    STAGES[3],
+    STAGES[4],
+  ] as unknown as typeof STAGES;
+}
 
 function StageMedia({ stage }: { stage: (typeof STAGES)[number] }) {
   if (stage.photo) {
@@ -231,7 +258,7 @@ export function VisitJourney() {
                 )}
                 <div className="mt-6">
                   <Button href="/#reserve" size="lg" icon={<CalendarIcon size={22} />}>
-                    Book your first soak
+                    {activeVoucherOffer()?.bookLaterByDefault ? "Buy your voucher" : "Book your first soak"}
                   </Button>
                 </div>
               </>
@@ -265,7 +292,7 @@ export function VisitJourney() {
           />
 
           <ol className="relative grid gap-0 lg:grid-cols-5 lg:gap-4">
-            {STAGES.map((stage, i) => (
+            {stagesNow().map((stage, i) => (
               <li key={stage.n} className="contents lg:block">
                 <div className="flex flex-col items-center gap-3 text-center">
                   <div className="relative h-[140px] w-[140px] shrink-0 overflow-hidden rounded-full border-4 border-ivory shadow-[var(--shadow-warm)] lg:h-[176px] lg:w-[176px]">
@@ -288,7 +315,9 @@ export function VisitJourney() {
                       key={who}
                       className="fade-up max-w-[32ch] rounded-[16px] bg-sage/30 px-4 py-2.5 text-[14px] font-medium text-olive-dark"
                     >
-                      {STAGE_ONE_NOTE[who]}
+                      {activeVoucherOffer()?.bookLaterByDefault
+                        ? `Christmas special — ${activeVoucherOffer()?.price} a soak until ${activeVoucherOffer()?.sellUntilLabel}.`
+                        : STAGE_ONE_NOTE[who]}
                     </p>
                   )}
 

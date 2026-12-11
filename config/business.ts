@@ -157,6 +157,41 @@ export const visitSteps = [
 ] as const;
 
 /**
+ * The visit steps as they should read TODAY. While a purchase-only voucher is on
+ * sale (Christmas) there is no calendar: you buy, pay (online, or at the shop by
+ * the sale's end) and book the time on WhatsApp. A function, not a constant, so
+ * the date is checked per request and it reverts by itself.
+ */
+export function visitStepsNow(now: Date = new Date()): readonly { number: number; title: string; icon: string; short: string; long: string }[] {
+  const offer = activeVoucherOffer(now);
+  if (!offer?.bookLaterByDefault) return visitSteps;
+  return [
+    {
+      number: 1,
+      title: "Buy your voucher",
+      icon: "gift",
+      short: "Pop in your details and choose how many.",
+      long: `The ${offer.title} is ${offer.price} a soak — buy as many as you like, no need to pick a time.`,
+    },
+    {
+      number: 2,
+      title: "Pay for it",
+      icon: "calendar",
+      short: "Online now, or at the shop.",
+      long: `Pay online by DuitNow, or at the door — by ${offer.sellUntilLabel} for the ${offer.price} price.`,
+    },
+    {
+      number: 3,
+      title: "Book your time on WhatsApp",
+      icon: "calendar",
+      short: "Message us when you're ready.",
+      long: `Let us know on WhatsApp and we'll book your time — any time before ${offer.redeemByLabel}.`,
+    },
+    visitSteps[3],
+  ];
+}
+
+/**
  * "How did you hear about us?" — asked on the CONFIRMATION page, not in the
  * signup form. It is a question that serves the shop rather than the customer,
  * and it sat between them and the button; after the details are saved there is
