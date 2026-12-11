@@ -57,6 +57,7 @@ function PriceTile({
   featured,
   offerPrice,
   offerNote,
+  struckPrice,
 }: {
   name: string;
   /** Catalogue entry this tile sells, so the button books this exact thing. */
@@ -70,6 +71,8 @@ function PriceTile({
   offerPrice?: number;
   /** The conditions that make the offer price true. Never show one without it. */
   offerNote?: string;
+  /** What to strike through instead of `price` — the offer's own "usual price". */
+  struckPrice?: number;
 }) {
   return (
     <Card className={`flex flex-col text-center ${featured ? "ring-2 ring-olive/50" : ""}`}>
@@ -88,7 +91,7 @@ function PriceTile({
             className="text-[26px] font-bold text-muted line-through"
             style={{ fontFamily: "var(--font-heading)" }}
           >
-            RM{price}
+            RM{struckPrice ?? price}
           </span>
           <span
             className="text-4xl font-bold text-[#7a5410]"
@@ -169,6 +172,7 @@ export default function PricesPage() {
      hidden, then return on their own after 31 December. */
   const showPackages = !christmasOnSale();
   const liveOffer = activeVoucherOffer();
+  const usualPriceNumber = Number((liveOffer?.usualPrice ?? "").replace(/[^0-9.]/g, "")) || undefined;
   const offerPriceNumber = Number((liveOffer?.price ?? "").replace(/[^0-9.]/g, "")) || undefined;
 
   return (
@@ -275,6 +279,7 @@ export default function PricesPage() {
               detail={r.detail}
               featured={r.name === "Standard single"}
               offerPrice={pauseFirstVisit ? offerPriceNumber : undefined}
+              struckPrice={pauseFirstVisit ? usualPriceNumber : undefined}
               offerNote={
                 pauseFirstVisit
                   ? (voucherOfferLine() ?? undefined)
@@ -353,7 +358,7 @@ export default function PricesPage() {
             }
             terms={
               pauseFirstVisit
-                ? `${(liveOffer?.termsShort ?? "").replace(/^./, (c) => c.toUpperCase())}. A single soak is RM${pricing.normal} otherwise.`
+                ? `${(liveOffer?.termsShort ?? "").replace(/^./, (c) => c.toUpperCase())}. A single soak is ${liveOffer?.usualPrice ?? `RM${pricing.normal}`} otherwise.`
                 : `${launchOfferNote} After the launch period a first visit is the usual RM${pricing.normal}.`
             }
           />

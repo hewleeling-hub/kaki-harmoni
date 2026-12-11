@@ -677,7 +677,7 @@ function faqsBeforeChristmas(now: Date): readonly { q: string; a: string }[] {
         item.q === "How much is a visit?"
           ? {
               q: item.q,
-              a: `While the ${live.shortName} runs, a Foot Spa soak is ${live.price}${live.usualPrice ? ` (usual price ${live.usualPrice})` : ""} — buy by ${live.sellUntilLabel}, ${live.unlimited ? "as many as you like" : `${live.maxPerPerson} per person`}, redeem by ${live.redeemByLabel}. After that a single soak is RM${businessConfig.pricing.normal}. Packages work out cheaper again if you come often — ask our team in the shop and they'll set one up for you.`,
+              a: `While the ${live.shortName} runs, a Foot Spa soak is ${live.price}${live.usualPrice ? ` (usual price ${live.usualPrice})` : ""} — buy by ${live.sellUntilLabel}, ${live.unlimited ? "as many as you like" : `${live.maxPerPerson} per person`}, redeem by ${live.redeemByLabel}. After that a single soak is ${live.usualPrice ?? `RM${businessConfig.pricing.normal}`}.${live.bookLaterByDefault ? "" : " Packages work out cheaper again if you come often — ask our team in the shop and they'll set one up for you."}`,
             }
           : item,
       )
