@@ -747,5 +747,21 @@ export function routinePackagesNow(now: Date = new Date()): readonly RoutinePack
 export function faqsNow(now: Date = new Date()): readonly { q: string; a: string }[] {
   const base = faqsBeforeChristmas(now);
   if (!christmasOnSale(now)) return base;
-  return base.filter((item) => item.q !== "How long do I have to use my package?");
+  /* The online calendar is closed while the Christmas voucher is sold (it is a
+     purchase-only offer; the time is arranged on WhatsApp), so the two answers
+     that describe picking a slot online would be wrong for the length of the offer. */
+  const offer = activeVoucherOffer(now);
+  const until = offer?.redeemByLabel ?? "31 May 2027";
+  const byWhatsApp = `Right now you buy your voucher online first, then message us on WhatsApp to book your time — whenever you're ready, any time before ${until}.`;
+  return base
+    .filter((item) => item.q !== "How long do I have to use my package?")
+    .map((item) => {
+      if (item.q === "Do I pick a time when I book?") {
+        return { q: item.q, a: `No — you don't need to choose a time to buy. ${byWhatsApp}` };
+      }
+      if (item.q === "When can I visit?") {
+        return { q: item.q, a: `${byWhatsApp} We're open Monday to Saturday; Sundays are by appointment only.` };
+      }
+      return item;
+    });
 }
