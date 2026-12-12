@@ -63,7 +63,8 @@ export async function POST(request: NextRequest) {
     after_close?: boolean;
     sale_type?: string;
     offer_id?: string;
-    discount_pct?: number;
+    /** Discount in RM taken off EACH voucher, so it can be matched to the till (StoreHub). */
+    discount_myr?: number;
   };
   try {
     body = await request.json();
@@ -75,15 +76,15 @@ export async function POST(request: NextRequest) {
   const phone = body.phone?.trim().slice(0, 40);
   const quantity = Number(body.quantity ?? 1);
   const method = METHODS[body.payment_method ?? "cash"];
-  const discount = Number(body.discount_pct ?? 0);
+  const discount = Math.round(Number(body.discount_myr ?? 0) * 100) / 100;
 
   if (!name) return NextResponse.json({ error: "Enter the customer's name." }, { status: 400 });
   if (!phone || !phoneKeyFor(phone)) {
     return NextResponse.json({ error: "Enter a phone number so the voucher can be found again." }, { status: 400 });
   }
   if (!method) return NextResponse.json({ error: "Choose how they paid." }, { status: 400 });
-  if (!Number.isFinite(discount) || discount < 0 || discount > 100) {
-    return NextResponse.json({ error: "Discount must be between 0 and 100%." }, { status: 400 });
+  if (!Number.isFinite(discount) || discount < 0) {
+    return NextResponse.json({ error: "Enter the discount as an amount in RM, or leave it at 0." }, { status: 400 });
   }
 
   /* TWO KINDS OF SALE.
@@ -156,9 +157,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Could not find that voucher in the catalogue." }, { status: 500 });
   }
   const listPrice = Number(product.price_myr);
-  const unit = Math.round(listPrice * (1 - discount / 100) * 100) / 100;
+  // The discount is RM off each voucher. It can't exceed the price: a negative
+  // line is meaningless, and a free voucher should be recorded as one on purpose.
+  if (discount > listPrice) {
+    return NextResponse.json({ error: `The discount can't be more than the voucher's price (RM${listPrice.toFixed(2)}).` }, { status: 400 });
+  }
+  const unit = Math.round((listPrice - discount) * 100) / 100;
   const total = Math.round(unit * quantity * 100) / 100;
-  const label = discount > 0 ? `${product.name} (${discount}% off)` : product.name;
+  const label = discount > 0 ? `${product.name} (RM${discount.toFixed(2)} off)` : product.name;
   const expiresOn = isNormal ? packageExpiry(soldOn) : offer!.redeemByISO;
 
   const found = await findOrCreateCustomer(admin, { name, phone, source: "Walk-in" });
@@ -212,7 +218,7 @@ export async function POST(request: NextRequest) {
     (backdated
       ? `Walk-in sale recorded by ${actor} on ${todayKL}; paid ${soldOn}.`
       : `Walk-in sale recorded by ${actor}.`) +
-    (discount > 0 ? ` ${discount}% discount.` : "") +
+    (discount > 0 ? ` RM${discount.toFixed(2)} discount per voucher.` : "") +
     (honouredLate && offer ? ` Offer honoured after it closed (${offer.sellUntilLabel}).` : "");
 
   // ONE ROW PER VOUCHER, unattached: the cap counts rows, and no slot means
@@ -265,7 +271,7 @@ export async function POST(request: NextRequest) {
       payment_method: method,
       sale_type: isNormal ? "normal" : "promo",
       offer_id: offerId,
-      ...(discount > 0 ? { discount_pct: discount } : {}),
+      ...(discount > 0 ? { discount_myr: discount } : {}),
       ...(honouredLate ? { honoured_after_close: true } : {}),
       ...(backdated ? { paid_on: soldOn, recorded_on: todayKL } : {}),
     },

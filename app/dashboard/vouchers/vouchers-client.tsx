@@ -92,8 +92,9 @@ export default function VouchersClient({
   const isNormal = wSaleType === "normal";
   const maxQuantity = isNormal ? normal.maxQuantity : promo.maxQuantity;
   const listPrice = isNormal ? normal.price : promo.priceNumber;
-  const discountPct = Number(wDiscount);
-  const unitPrice = Number.isFinite(discountPct) ? Math.round(listPrice * (1 - discountPct / 100) * 100) / 100 : listPrice;
+  // RM off each voucher, so it can be tied to the till (StoreHub) line for line.
+  const discountMyr = Math.max(0, Number(wDiscount) || 0);
+  const unitPrice = Math.max(0, Math.round((listPrice - discountMyr) * 100) / 100);
   // The day they paid. Today by default; set earlier for a payment that came in
   // before it was written down — the 11.11 offer is judged by this date.
   const [wSoldOn, setWSoldOn] = useState(() => todayKL());
@@ -209,7 +210,7 @@ export default function VouchersClient({
           after_close: !isNormal && wAfterClose,
           sale_type: wSaleType,
           offer_id: isNormal ? undefined : wOfferId,
-          discount_pct: discountPct || 0,
+          discount_myr: discountMyr,
         }),
       });
       const data = await res.json();
@@ -400,11 +401,11 @@ export default function VouchersClient({
               </label>
             )}
             <label className="text-sm">
-              <span className="block mb-1 text-black/60">Discount % (optional)</span>
+              <span className="block mb-1 text-black/60">Discount per voucher, RM (optional)</span>
               <input
                 type="number"
                 min={0}
-                max={100}
+                max={listPrice}
                 step="0.01"
                 value={wDiscount}
                 onChange={(e) => setWDiscount(e.target.value)}
@@ -476,7 +477,8 @@ export default function VouchersClient({
           </p>
           <p className="text-sm">
             Each voucher: <b>{money(unitPrice)}</b>
-            {discountPct > 0 ? ` (${money(listPrice)} less ${discountPct}%)` : ""} · Total <b>{money(unitPrice * wQty)}</b>
+            {discountMyr > 0 ? ` (${money(listPrice)} less ${money(discountMyr)})` : ""} · Total <b>{money(unitPrice * wQty)}</b>
+            {discountMyr > 0 && wQty > 1 ? ` · ${money(discountMyr * wQty)} off in all` : ""}
           </p>
           <div className="flex gap-2 justify-end">
             <button type="button" onClick={() => setWalkInOpen(false)} className="text-sm px-4 py-2 rounded-lg text-black/50">
