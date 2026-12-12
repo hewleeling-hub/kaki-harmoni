@@ -21,12 +21,19 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return NextResponse.json({ error: "Staff only." }, { status: 401 });
   }
 
-  let body: { status?: string; redeemed_on?: string };
+  let body: {
+    status?: string;
+    redeemed_on?: string;
+    edit?: { price_myr?: number; paid_on?: string; expires_on?: string; notes?: string };
+  };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
+
+  // Correct a voucher's price, date paid, redeem-by date or note.
+  if (body.edit !== undefined) return editVoucher(id, body.edit, staff.email ?? "staff");
 
   // Correct the date of a voucher that is already redeemed.
   if (body.redeemed_on !== undefined) return changeRedeemedDate(id, body.redeemed_on, staff.email ?? "staff");
@@ -296,4 +303,164 @@ async function changeRedeemedDate(id: string, on: string, actor: string) {
   });
 
   return NextResponse.json({ voucher: { id, redeemed_at: at }, visit_moved: visitMoved });
+}
+
+/**
+ * Correct the details of a voucher: what was paid for it, the day it was paid,
+ * the last day to use it, and its note.
+ *
+ * The sale is a separate record (a purchase with an order line), and it is what
+ * revenue is read from — so a price correction has to reach it too, or the
+ * voucher would say RM26.40 while the books still said RM30. The purchase is
+ * found by customer, time and product, and is only touched when exactly ONE
+ * candidate matches; otherwise the voucher is still corrected and the answer says
+ * the sale record could not be matched, so nothing is silently half-edited.
+ *
+ * Customer name and phone are NOT edited here: the phone is how a person is
+ * recognised across every record, so it is changed where the customer is.
+ */
+async function editVoucher(
+  id: string,
+  e: { price_myr?: number; paid_on?: string; expires_on?: string; notes?: string },
+  actor: string,
+) {
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const validDate = (d: string) => DATE.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`));
+  const todayKL = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" });
+
+  const admin = createAdminClient();
+  const { data: v } = await admin
+    .from("vouchers")
+    .select("id, status, signup_id, product_id, price_myr, created_at, paid_at, expires_on, notes")
+    .eq("id", id)
+    .maybeSingle();
+  if (!v) return NextResponse.json({ error: "Voucher not found." }, { status: 404 });
+  if (v.status === "cancelled") return NextResponse.json({ error: "A cancelled voucher can't be edited." }, { status: 409 });
+
+  const updates: Record<string, unknown> = {};
+  const changed: string[] = [];
+
+  let newPrice: number | null = null;
+  if (e.price_myr !== undefined) {
+    const price = Math.round(Number(e.price_myr) * 100) / 100;
+    if (!Number.isFinite(price) || price < 0 || price > 10000) {
+      return NextResponse.json({ error: "Enter the price as an amount in RM." }, { status: 400 });
+    }
+    if (price !== Number(v.price_myr)) {
+      newPrice = price;
+      updates.price_myr = price;
+      changed.push("price");
+    }
+  }
+
+  let newPaidAt: string | null = null;
+  if (e.paid_on !== undefined && e.paid_on !== "") {
+    if (v.status === "reserved") {
+      return NextResponse.json({ error: "This voucher hasn't been paid yet, so it has no payment date." }, { status: 400 });
+    }
+    if (!validDate(e.paid_on) || e.paid_on > todayKL) {
+      return NextResponse.json({ error: "Choose a payment date that is not in the future." }, { status: 400 });
+    }
+    const current = v.paid_at ? new Date(v.paid_at as string).toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" }) : null;
+    if (e.paid_on !== current) {
+      newPaidAt = new Date(`${e.paid_on}T12:00:00+08:00`).toISOString();
+      updates.paid_at = newPaidAt;
+      changed.push("date paid");
+    }
+  }
+
+  if (e.expires_on !== undefined && e.expires_on !== "") {
+    if (!validDate(e.expires_on)) return NextResponse.json({ error: "That redeem-by date isn't valid." }, { status: 400 });
+    if (e.expires_on !== v.expires_on) {
+      updates.expires_on = e.expires_on;
+      changed.push("redeem-by date");
+    }
+  }
+
+  if (e.notes !== undefined) {
+    const notes = e.notes.trim().slice(0, 500) || null;
+    if (notes !== (v.notes ?? null)) {
+      updates.notes = notes;
+      changed.push("note");
+    }
+  }
+
+  if (changed.length === 0) return NextResponse.json({ ok: true, changed: [], sale_updated: null });
+
+  /* A counter sale is dated by the day it was paid everywhere (the voucher row,
+     its sale record), so moving the payment date moves the claimed date too. An
+     online claim keeps its own claim date. */
+  const isWalkIn = (v.notes ?? "").startsWith("Walk-in sale");
+  if (newPaidAt && isWalkIn) updates.created_at = newPaidAt;
+
+  // Find the sale record BEFORE changing the voucher's own timestamps.
+  let saleId: string | null = null;
+  let saleUpdated: boolean | null = null;
+  if ((newPrice !== null || (newPaidAt && isWalkIn)) && v.signup_id) {
+    const created = new Date(v.created_at as string).getTime();
+    const { data: candidates } = await admin
+      .from("purchases")
+      .select("id, amount_myr, created_at, order_items(id, product_id, quantity, line_total_myr)")
+      .eq("signup_id", v.signup_id)
+      .eq("status", "confirmed")
+      .gte("created_at", new Date(created - 90_000).toISOString())
+      .lte("created_at", new Date(created + 90_000).toISOString());
+    const matches = (candidates ?? []).filter((p) =>
+      (p.order_items as { product_id: string | null }[] | null)?.some((i) => i.product_id === v.product_id),
+    );
+    if (matches.length === 1) {
+      const p = matches[0];
+      const line = (p.order_items as { id: string; product_id: string | null; quantity: number; line_total_myr: number | string }[]).find(
+        (i) => i.product_id === v.product_id,
+      );
+      const purchaseUpdates: Record<string, unknown> = {};
+      if (newPrice !== null) {
+        const delta = Math.round((newPrice - Number(v.price_myr)) * 100) / 100;
+        purchaseUpdates.amount_myr = Math.round((Number(p.amount_myr) + delta) * 100) / 100;
+        if (line) {
+          const lineTotal = Math.round((Number(line.line_total_myr) + delta) * 100) / 100;
+          await admin
+            .from("order_items")
+            .update({ line_total_myr: lineTotal, unit_price_myr: Math.round((lineTotal / line.quantity) * 100) / 100 })
+            .eq("id", line.id);
+        }
+      }
+      if (newPaidAt && isWalkIn) purchaseUpdates.created_at = newPaidAt;
+      if (Object.keys(purchaseUpdates).length) {
+        await admin.from("purchases").update(purchaseUpdates).eq("id", p.id);
+      }
+      saleId = p.id as string;
+      saleUpdated = true;
+    } else {
+      saleUpdated = false;
+    }
+  }
+
+  const { error } = await admin.from("vouchers").update(updates).eq("id", id);
+  if (error) return NextResponse.json({ error: "Could not save those changes." }, { status: 500 });
+
+  const supabase = await createClient();
+  await logActivity(supabase, {
+    entity_type: "voucher",
+    entity_id: id,
+    action: "voucher_edited",
+    actor,
+    // What changed, with the money figures (not personal data); the note text stays out of the log.
+    metadata: {
+      fields: changed,
+      ...(newPrice !== null ? { price_from: Number(v.price_myr), price_to: newPrice } : {}),
+      sale_record_updated: saleUpdated,
+      ...(saleId ? { sale_purchase_id: saleId } : {}),
+    },
+  });
+  await logAudit(supabase, {
+    table_name: "vouchers",
+    row_id: id,
+    operation: "UPDATE",
+    old_data: { price_myr: Number(v.price_myr), paid_at: v.paid_at, expires_on: v.expires_on },
+    new_data: Object.fromEntries(Object.entries(updates).filter(([k]) => k !== "notes")),
+    actor,
+  });
+
+  return NextResponse.json({ ok: true, changed, sale_updated: saleUpdated });
 }

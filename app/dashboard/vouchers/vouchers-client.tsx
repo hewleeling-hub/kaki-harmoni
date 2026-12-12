@@ -191,6 +191,54 @@ export default function VouchersClient({
     }
   }
 
+  // Correcting a voucher's price, date paid, redeem-by date or note.
+  const [editId, setEditId] = useState<string | null>(null);
+  const [ePrice, setEPrice] = useState("");
+  const [ePaidOn, setEPaidOn] = useState("");
+  const [eExpires, setEExpires] = useState("");
+  const [eNotes, setENotes] = useState("");
+
+  function startEdit(v: Voucher) {
+    setEditId(v.id);
+    setEPrice(String(Number(v.price_myr)));
+    setEPaidOn(v.paid_at ? new Date(v.paid_at).toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" }) : "");
+    setEExpires(v.expires_on);
+    setENotes(v.notes ?? "");
+  }
+
+  async function saveEdit(v: Voucher) {
+    setBusyId(v.id);
+    setError(null);
+    setWDone(null);
+    try {
+      const res = await fetch(`/api/vouchers/${v.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          edit: {
+            price_myr: Number(ePrice),
+            ...(v.status !== "reserved" && ePaidOn ? { paid_on: ePaidOn } : {}),
+            expires_on: eExpires,
+            notes: eNotes,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Could not save those changes.");
+      setEditId(null);
+      setWDone(
+        data.changed.length === 0
+          ? "Nothing was changed."
+          : `Saved (${data.changed.join(", ")}).${data.sale_updated === false ? " The matching sale record could not be found automatically, so check the sale amount separately." : ""}`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save those changes.");
+    } finally {
+      await load();
+      setBusyId(null);
+    }
+  }
+
   async function recordWalkIn(e: React.FormEvent) {
     e.preventDefault();
     setWSaving(true);
@@ -627,6 +675,78 @@ export default function VouchersClient({
                     >
                       {busyId === v.id ? "Saving…" : "Undo paid"}
                     </button>
+                  )}
+                  {v.status !== "cancelled" && (
+                    <button
+                      onClick={() => (editId === v.id ? setEditId(null) : startEdit(v))}
+                      className="text-sm px-3 py-1.5 rounded-lg text-black/50 hover:bg-black/5"
+                    >
+                      {editId === v.id ? "Close" : "Edit"}
+                    </button>
+                  )}
+                  {editId === v.id && (
+                    <div className="mt-2 w-full space-y-3 rounded-xl bg-black/[0.03] p-4">
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <label className="text-sm">
+                          <span className="mb-1 block text-black/60">Price paid, RM</span>
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            value={ePrice}
+                            onChange={(e) => setEPrice(e.target.value)}
+                            className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm"
+                          />
+                        </label>
+                        {v.status !== "reserved" && (
+                          <label className="text-sm">
+                            <span className="mb-1 block text-black/60">Date they paid</span>
+                            <input
+                              type="date"
+                              max={todayKL()}
+                              value={ePaidOn}
+                              onChange={(e) => setEPaidOn(e.target.value)}
+                              className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm"
+                            />
+                          </label>
+                        )}
+                        <label className="text-sm">
+                          <span className="mb-1 block text-black/60">Redeem by</span>
+                          <input
+                            type="date"
+                            value={eExpires}
+                            onChange={(e) => setEExpires(e.target.value)}
+                            className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm"
+                          />
+                        </label>
+                      </div>
+                      <label className="block text-sm">
+                        <span className="mb-1 block text-black/60">Note</span>
+                        <input
+                          value={eNotes}
+                          maxLength={500}
+                          onChange={(e) => setENotes(e.target.value)}
+                          className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm"
+                        />
+                      </label>
+                      <p className="text-xs text-black/50">
+                        Changing the price also corrects the sale record, so your sales totals stay in step. To change the
+                        customer&apos;s name or phone, edit the customer.
+                      </p>
+                      <div className="flex justify-end gap-2">
+                        <button onClick={() => setEditId(null)} className="px-3 py-1.5 text-sm text-black/50">
+                          Cancel
+                        </button>
+                        <button
+                          onClick={() => saveEdit(v)}
+                          disabled={busyId === v.id}
+                          className="rounded-full px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                          style={{ backgroundColor: "var(--lagoon)" }}
+                        >
+                          {busyId === v.id ? "Saving…" : "Save changes"}
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </li>
               );
