@@ -65,6 +65,8 @@ export async function POST(request: NextRequest) {
     offer_id?: string;
     /** Discount in RM taken off EACH voucher, so it can be matched to the till (StoreHub). */
     discount_myr?: number;
+    /** The number(s) printed on the voucher(s), separated by commas or spaces — one per voucher. */
+    voucher_nos?: string;
   };
   try {
     body = await request.json();
@@ -120,6 +122,31 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createAdminClient();
+
+  /* Voucher numbers, when given: exactly one per voucher, none repeated, none
+     already in use. Checked before anything is written. */
+  const numbers = (body.voucher_nos ?? "")
+    .split(/[\s,;]+/)
+    .map((n) => n.trim().slice(0, 40))
+    .filter(Boolean);
+  if (numbers.length > 0) {
+    if (numbers.length !== quantity) {
+      return NextResponse.json(
+        { error: `You entered ${numbers.length} voucher number${numbers.length === 1 ? "" : "s"} for ${quantity} voucher${quantity === 1 ? "" : "s"}. Enter one per voucher, or leave it blank and add them later with Edit.` },
+        { status: 400 },
+      );
+    }
+    const lower = numbers.map((n) => n.toLowerCase());
+    if (new Set(lower).size !== lower.length) {
+      return NextResponse.json({ error: "The same voucher number is entered twice." }, { status: 400 });
+    }
+    // The table is small, so compare case-insensitively here rather than build a pattern query.
+    const { data: used } = await admin.from("vouchers").select("voucher_no").not("voucher_no", "is", null);
+    const taken = (used ?? []).find((r) => lower.includes(String(r.voucher_no).trim().toLowerCase()));
+    if (taken) {
+      return NextResponse.json({ error: `Voucher number ${taken.voucher_no} is already recorded on another voucher.` }, { status: 409 });
+    }
+  }
 
   /* The owner's one-off override for a promo: honour the offer price for a sale
      made AFTER it closed (staff tick it for that sale only). The limit still
@@ -226,7 +253,8 @@ export async function POST(request: NextRequest) {
   const { data: vouchers, error: voucherError } = await admin
     .from("vouchers")
     .insert(
-      Array.from({ length: quantity }, () => ({
+      Array.from({ length: quantity }, (_, i) => ({
+        voucher_no: numbers[i] ?? null,
         signup_id: customer.id,
         phone_normalised: phoneKeyFor(phone),
         offer_id: offerId,

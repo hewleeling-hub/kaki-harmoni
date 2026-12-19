@@ -88,6 +88,8 @@ export default function VouchersClient({
   const [wSaleType, setWSaleType] = useState<"promo" | "normal">("promo");
   const [wOfferId, setWOfferId] = useState(() => (promos.find((p) => p.isCurrent) ?? promos[promos.length - 1])?.id ?? "");
   const [wDiscount, setWDiscount] = useState("0");
+  const [wVoucherNos, setWVoucherNos] = useState("");
+  const [search, setSearch] = useState("");
   const promo = promos.find((p) => p.id === wOfferId) ?? promos[promos.length - 1];
   const isNormal = wSaleType === "normal";
   const maxQuantity = isNormal ? normal.maxQuantity : promo.maxQuantity;
@@ -197,6 +199,7 @@ export default function VouchersClient({
   const [ePaidOn, setEPaidOn] = useState("");
   const [eExpires, setEExpires] = useState("");
   const [eNotes, setENotes] = useState("");
+  const [eVoucherNo, setEVoucherNo] = useState("");
 
   function startEdit(v: Voucher) {
     setEditId(v.id);
@@ -204,6 +207,7 @@ export default function VouchersClient({
     setEPaidOn(v.paid_at ? new Date(v.paid_at).toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" }) : "");
     setEExpires(v.expires_on);
     setENotes(v.notes ?? "");
+    setEVoucherNo(v.voucher_no ?? "");
   }
 
   async function saveEdit(v: Voucher) {
@@ -220,6 +224,7 @@ export default function VouchersClient({
             ...(v.status !== "reserved" && ePaidOn ? { paid_on: ePaidOn } : {}),
             expires_on: eExpires,
             notes: eNotes,
+            voucher_no: eVoucherNo,
           },
         }),
       });
@@ -259,6 +264,7 @@ export default function VouchersClient({
           sale_type: wSaleType,
           offer_id: isNormal ? undefined : wOfferId,
           discount_myr: discountMyr,
+          voucher_nos: wVoucherNos,
         }),
       });
       const data = await res.json();
@@ -275,6 +281,7 @@ export default function VouchersClient({
       setWSoldOn(todayKL());
       setWAfterClose(false);
       setWDiscount("0");
+      setWVoucherNos("");
       setPicked(null);
       setPickQuery("");
       setWalkInOpen(false);
@@ -297,8 +304,15 @@ export default function VouchersClient({
   const redeemed = live.filter((v) => v.status === "redeemed");
   const owed = unpaid.reduce((sum, v) => sum + Number(v.price_myr), 0);
 
-  const shown =
+  const byStatus =
     filter === "unpaid" ? unpaid : filter === "paid" ? paid : filter === "redeemed" ? redeemed : vouchers;
+  // Find a voucher by the number printed on it, or by name or phone.
+  const q = search.trim().toLowerCase();
+  const shown = q
+    ? byStatus.filter((v) =>
+        [v.voucher_no ?? "", v.signups?.name ?? "", v.signups?.phone ?? "", v.phone_normalised].join(" ").toLowerCase().includes(q),
+      )
+    : byStatus;
 
   return (
     <div className="space-y-6">
@@ -490,6 +504,18 @@ export default function VouchersClient({
                   : `Today unless the payment came in earlier. ${promo.title} counts payments made ${promo.window}.`}
               </span>
             </label>
+            <label className="text-sm sm:col-span-2">
+              <span className="block mb-1 text-black/60">Voucher no. (optional)</span>
+              <input
+                value={wVoucherNos}
+                onChange={(e) => setWVoucherNos(e.target.value)}
+                placeholder={wQty > 1 ? `${wQty} numbers, separated by commas` : "The number printed on the voucher"}
+                className="w-full rounded-lg border border-black/10 px-3 py-2 text-sm"
+              />
+              <span className="mt-1 block text-xs text-black/50">
+                One number per voucher. Leave blank to add them later with Edit on each voucher.
+              </span>
+            </label>
             <label className="text-sm">
               <span className="block mb-1 text-black/60">Paid by</span>
               <select
@@ -563,6 +589,12 @@ export default function VouchersClient({
             {f}
           </button>
         ))}
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Find by voucher no., name or phone"
+          className="ml-auto min-w-0 flex-1 rounded-full border border-black/10 bg-white px-4 py-1.5 text-sm sm:max-w-xs"
+        />
       </div>
 
       <div className="rounded-2xl border border-black/5 bg-white/70 overflow-hidden">
@@ -588,6 +620,12 @@ export default function VouchersClient({
                     </p>
                     <p className="text-sm text-black/50">
                       {phone ?? `+${v.phone_normalised}`} · {money(v.price_myr)} · claimed {fmtDate(v.created_at)}
+                      {v.voucher_no && (
+                        <>
+                          {" "}
+                          · Voucher no. <span className="font-semibold text-black/70">{v.voucher_no}</span>
+                        </>
+                      )}
                     </p>
                     <p className="text-sm text-black/50">
                       {v.status === "redeemed" && v.redeemed_at ? `Redeemed ${fmtDate(v.redeemed_at)} · ` : ""}
@@ -720,6 +758,16 @@ export default function VouchersClient({
                           />
                         </label>
                       </div>
+                      <label className="block text-sm">
+                        <span className="mb-1 block text-black/60">Voucher no. (the number printed on it)</span>
+                        <input
+                          value={eVoucherNo}
+                          maxLength={40}
+                          onChange={(e) => setEVoucherNo(e.target.value)}
+                          placeholder="e.g. CH-0042"
+                          className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm sm:w-72"
+                        />
+                      </label>
                       <label className="block text-sm">
                         <span className="mb-1 block text-black/60">Note</span>
                         <input

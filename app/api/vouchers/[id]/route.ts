@@ -24,7 +24,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   let body: {
     status?: string;
     redeemed_on?: string;
-    edit?: { price_myr?: number; paid_on?: string; expires_on?: string; notes?: string };
+    edit?: { price_myr?: number; paid_on?: string; expires_on?: string; notes?: string; voucher_no?: string };
   };
   try {
     body = await request.json();
@@ -321,7 +321,7 @@ async function changeRedeemedDate(id: string, on: string, actor: string) {
  */
 async function editVoucher(
   id: string,
-  e: { price_myr?: number; paid_on?: string; expires_on?: string; notes?: string },
+  e: { price_myr?: number; paid_on?: string; expires_on?: string; notes?: string; voucher_no?: string },
   actor: string,
 ) {
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -331,7 +331,7 @@ async function editVoucher(
   const admin = createAdminClient();
   const { data: v } = await admin
     .from("vouchers")
-    .select("id, status, signup_id, product_id, price_myr, created_at, paid_at, expires_on, notes")
+    .select("id, status, signup_id, product_id, price_myr, created_at, paid_at, expires_on, notes, voucher_no")
     .eq("id", id)
     .maybeSingle();
   if (!v) return NextResponse.json({ error: "Voucher not found." }, { status: 404 });
@@ -374,6 +374,34 @@ async function editVoucher(
     if (e.expires_on !== v.expires_on) {
       updates.expires_on = e.expires_on;
       changed.push("redeem-by date");
+    }
+  }
+
+  /* The number printed on the voucher. Trimmed; empty clears it. It must be unique
+     (also enforced by a database index, so two staff saving the same number at
+     once cannot both win) — checked here first to give a message that names who
+     already has it. */
+  if (e.voucher_no !== undefined) {
+    const no = e.voucher_no.trim().slice(0, 40) || null;
+    if (no !== (v.voucher_no ?? null)) {
+      if (no) {
+        const { data: clash } = await admin
+          .from("vouchers")
+          .select("id, signups(name)")
+          .ilike("voucher_no", no.replace(/[%_\\]/g, (c) => `\\${c}`))
+          .neq("id", id)
+          .limit(1)
+          .maybeSingle();
+        if (clash) {
+          const who = (clash.signups as { name?: string } | null)?.name;
+          return NextResponse.json(
+            { error: `Voucher number ${no} is already recorded${who ? ` against ${who}` : " on another voucher"}.` },
+            { status: 409 },
+          );
+        }
+      }
+      updates.voucher_no = no;
+      changed.push("voucher no.");
     }
   }
 
@@ -437,7 +465,13 @@ async function editVoucher(
   }
 
   const { error } = await admin.from("vouchers").update(updates).eq("id", id);
-  if (error) return NextResponse.json({ error: "Could not save those changes." }, { status: 500 });
+  if (error) {
+    // 23505 = the unique index caught a duplicate number that slipped past the check above.
+    if (error.code === "23505") {
+      return NextResponse.json({ error: "That voucher number is already recorded on another voucher." }, { status: 409 });
+    }
+    return NextResponse.json({ error: "Could not save those changes." }, { status: 500 });
+  }
 
   const supabase = await createClient();
   await logActivity(supabase, {
