@@ -66,9 +66,23 @@ export async function POST(request: NextRequest) {
     // Deliberately not echoed to the browser: an upstream error can carry
     // request detail, and this route's inputs are somebody's health form.
     console.error("intake extraction failed:", error instanceof Error ? error.message : error);
-    return NextResponse.json(
-      { error: "Could not read that photo. Key the form in by hand." },
-      { status: 502 },
-    );
+    /* Say WHICH kind of failure it was. "Could not read that photo" for every
+       cause had staff re-taking good photos when the real problem was the
+       reader's own access key — and a key problem is the owner's to fix, not
+       something another photo will cure. The message names the cause, never the
+       provider's response text. */
+    const status = (error as { status?: number } | null)?.status;
+    const detail = error instanceof Error ? error.message : "";
+    let message = "Could not read that photo. Key the form in by hand.";
+    if (status === 401 || status === 403) {
+      message =
+        "The photo reader isn't connected right now — its access key was rejected, so another photo won't help. Key the form in by hand, and ask the owner to renew the key.";
+    } else if (status === 402 || /credit balance|billing/i.test(detail)) {
+      message =
+        "The photo reader has run out of credit. Key the form in by hand, and ask the owner to top up the Anthropic account.";
+    } else if (status === 429 || status === 529) {
+      message = "The photo reader is busy. Wait a minute and try again, or key the form in by hand.";
+    }
+    return NextResponse.json({ error: message }, { status: 502 });
   }
 }
